@@ -51,7 +51,7 @@ const SEG = { fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mod
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
 rd.toneMapping = THREE.ACESFilmicToneMapping; rd.shadowMap.type = THREE.PCFShadowMap; // weicher Filter siehe engine.js
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .25, 7000), sun = new THREE.DirectionalLight('#ffe9c6', 3), hemi = new THREE.HemisphereLight('#c4dcf8', '#77764f', 1.5);
-scene.add(sun, sun.target, hemi); cam.layers.enable(2); // Ebene 2: Spiegelbilder auf nasser Straße Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 10, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = .24;
+scene.add(sun, sun.target, hemi); cam.layers.enable(2); /* Ebene 2: Spiegelbilder auf nasser Straße */ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 10, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = .24;
 let shOff = false; const sL = SUN.clone(), sR = new THREE.Vector3(0, 1, 0).cross(sL).normalize(), sU = new THREE.Vector3().crossVectors(sL, sR);
 // Schattenfeld liegt vor dem Auto und rastet auf Bildpunkten ein, damit Kanten nicht flimmern
 function sunAt(x, y, z, h = 0, a = 0) { const q = 68 / sun.shadow.mapSize.x, t = sun.target.position.set(x + Math.cos(h) * a, y, z + Math.sin(h) * a); for (const e of [sR, sU]) { const d = t.dot(e); t.addScaledVector(e, Math.round(d / q) * q - d); } sun.position.copy(t).addScaledVector(sL, 138); }
