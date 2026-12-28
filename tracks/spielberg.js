@@ -51,6 +51,10 @@ registerTrack({
     [.076, 'Kurve 1'], [.212, 'Kurve 2'], [.294, 'Kurve 3'], [.484, 'Kurve 4'], [.530, 'Kurve 5'],
     [.608, 'Kurve 6'], [.676, 'Kurve 7'], [.718, 'Kurve 8'], [.850, 'Kurve 9'], [.898, 'Kurve 10']
   ],
+  // Asphaltierte Auslaufzonen außen an Kurve 1, 3, 9 und 10, rot-weiß-rot bemalt; an 9 und 10 liegt hinter dem Randstein ein 2,5 m breiter Kiesstreifen.
+  // Lage der Farbflächen nach Beschreibung angenähert. [von, bis in m ab Startlinie, Seite, Art]
+  runoff: [[250, 455, -1, 'flagge'], [1190, 1370, -1, 'asphalt'], [-720, -520, -1, 'flagge+kies'], [-500, -290, -1, 'flagge+kies']],
+  sausage: [[330, 385, -1], [1285, 1330, -1]],
   // DRS-Zonen: [von, bis] als Anteil der Runde
   drs: [[.930, .062], [.105, .284], [.320, .472]],
   scenery: { trees: 1700, peaks: 430, snow: 370, seed: 11 }
