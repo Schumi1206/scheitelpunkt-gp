@@ -17,6 +17,10 @@ Die Seite im Browser öffnen. Am iPhone in Safari „Teilen“ und „Zum Home-B
 | `crew.js` | Boxencrew |
 | `sound.js`, `v8klang.js` | Motorklang, Klangdaten des V8 |
 | `weather.js` | Wetterverlauf |
+| `rennleitung.js` | Flaggen, Safety-Car, VSC, rote Flagge, Strafen |
+| `gegner.js` | Verhalten und Strategie der Gegner |
+| `reifen.js` | Reifentemperatur |
+| `effekte.js` | Rauch, Staub, Funken, glühende Bremsen |
 | `tracks/` | eine Datei je Strecke |
 
 Kein Bauschritt nötig. Lokal testen: `python3 -m http.server` im Ordner starten und `http://localhost:8000` öffnen.

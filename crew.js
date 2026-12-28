@@ -3,7 +3,7 @@
    Alles folgt der Standzeit des Autos, daher passt es auch nach einer Rückblende. Koordinaten im Autosystem: x vorne, z rechts. */
 const JACK = .11, STOPX = 3.1;
 // Ablauf eines Stopps: t = Sekunden seit Arbeitsbeginn (nach einer Zeitstrafe), D = Dauer der Arbeit
-function pitPhase(P) { if (!P || P.st !== 'stop') return null; const D = P.full - (P.pen || 0), t = P.full - P.t - (P.pen || 0), W = D - (P.rep ? 3 : 0); return { t, D, f: t / W }; }
+function pitPhase(P) { if (!P || P.st !== 'stop' || P.srv) return null; const D = P.full - (P.pen || 0), t = P.full - P.t - (P.pen || 0), W = D - (P.rep ? 3 : 0); return { t, D, f: t / W }; }
 function pitLift(P) { const q = pitPhase(P); return !q || q.t < 0 ? 0 : JACK * smooth(.02, .24, q.t) * (1 - smooth(q.D - .3, q.D - .12, q.t)); }
 const makeCrew = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);

@@ -1,3 +1,4 @@
+const DRYK = .6; // so viel trockener ist die freigefahrene Ideallinie
 /* Wetter: rain = Regenstärke, cloud = Bewölkung, wet = Wasser auf der Strecke, dry = wie weit die Ideallinie schon freigefahren ist (alles 0..1).
    Der ganze Verlauf wird vor dem Rennen berechnet. So passen Rückblende, Vorhersage und Gegnerstrategie immer zusammen. */
 const WX = {
@@ -24,7 +25,7 @@ const WX = {
     return A;
   },
   at(A, t) { if (!Array.isArray(A)) return A; const i = clamp(Math.floor(t), 0, A.length - 1), a = A[i], b = A[Math.min(i + 1, A.length - 1)], f = clamp(t - i, 0, 1); return { rain: mix(a.rain, b.rain, f), cloud: mix(a.cloud, b.cloud, f), wet: mix(a.wet, b.wet, f), dry: mix(a.dry, b.dry, f) }; },
-  line: w => w.wet * (1 - .5 * w.dry), // Wasser auf der Ideallinie
+  line: w => w.wet * (1 - DRYK * w.dry), // Wasser auf der Ideallinie
   // Nächste Änderung in Worten
   forecast(A, t, lap) {
     if (!Array.isArray(A)) return A.rain > .1 ? 'Regen hält an' : 'Bleibt trocken'; const c = A[clamp(Math.floor(t), 0, A.length - 1)], r0 = c.rain > .1, h0 = c.rain > .68; const say = s => { const l = s / lap; return l < .3 ? 'gleich' : l < .75 ? 'in ½ Runde' : l < 1.5 ? 'in 1 Runde' : `in ${Math.round(l)} Runden`; };

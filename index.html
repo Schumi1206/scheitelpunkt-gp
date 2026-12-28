@@ -69,13 +69,14 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .flat #menu .pane{gap:11px;padding-top:12px;width:min(420px,58%)}.flat #menu h1{font-size:34px}
 </style>
 <main id="menu" hidden><div class="pane">
-  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 28.12.2026, 17:56</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 28.12.2026, 22:29</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
   <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
   <div class="trk" id="trk"></div>
   <div class="seg" id="o-mode"></div>
   <div class="row race"><span>Runden</span><div class="seg" id="o-laps"></div></div>
   <div class="row race"><span>Autos</span><div class="seg" id="o-cars"></div></div>
   <div class="row race"><span>Gegner</span><div class="seg" id="o-ai"></div></div>
+  <div class="row race"><span>SC und Rot</span><div class="seg" id="o-sc"></div></div>
   <div class="row race"><span>Startplatz</span><div class="seg" id="o-grid"></div></div>
   <div class="row"><span>Reifen</span><div class="seg" id="o-ty"></div></div>
   <div class="row"><span>Wetter</span><div><div class="seg" id="o-wx"></div><div id="wxdyn" hidden></div></div></div>
@@ -102,6 +103,9 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
     <p>Handy: Auf der ganzen linken Bildschirmhälfte lenkst du, indem du den Daumen aufsetzt und seitlich ziehst. Rechts sind Gas und Bremse, darüber Box: antippen und den Stopp ansagen. Die Reifen wählst du in der Boxengasse, vom Einsetzen des Limiters bis zu deinem Standplatz. Der grüne Punkt markiert die schnellste Mischung. Zum Stopp hältst du dich nach Kurve 9 rechts und bremst bis zur Limitlinie auf 80 km/h, sonst gibt es 5 Sekunden Strafe. Ab der Linie fährt das Auto selbst: Tempo, Anhalten und Ausfahrt. DRS öffnet von selbst, wenn du in einer DRS-Zone höchstens eine Sekunde hinter dem Vordermann bist, ab der zweiten Runde und nur im Trockenen. Gamepad: linker Stick und Schultertasten, falls dein Browser es freigibt.</p>
     <p>Pflichtstopp: Im trockenen Rennen musst du mindestens zwei verschiedene Trockenmischungen fahren (Soft, Medium, Hart), sonst wirst du disqualifiziert. Solange der Stopp offen ist, steht „Box !“ auf der Taste. Wer im Rennen Inter oder Regenreifen verwendet, ist davon befreit.</p>
     <p>Wetter: Rennen über mehr als fünf Runden haben wechselndes Wetter. Slicks sind bis zu einer feuchten Strecke am schnellsten, danach Inter, bei viel Wasser Regenreifen. Nach dem Regen trocknet zuerst die Ideallinie ab, daneben bleibt es länger rutschig.</p>
+    <p>Flaggen: Bei Gelb gilt Überholverbot, wer trotzdem vorbeifährt, muss den Platz zurückgeben. Ab fünf Runden kann das Safety-Car kommen. Dann hält dein Auto Tempo und Abstand selbst, du lenkst und kannst normal an die Box. Freigabe ist erst an der Ziellinie, nachdem das Safety-Car abgebogen ist. Beim virtuellen Safety-Car fahren alle gedrosselt mit gleichem Abstand weiter. Bei Rot wird unterbrochen: Reifen wählen, dann stehender Neustart in der aktuellen Reihenfolge.</p>
+    <p>Strafen nach dem FIA-Katalog 2026: Überholen unter Gelb 10 s, unter Doppelgelb Stop-and-go, hinter dem Safety-Car je nach Zahl der Autos 10 s, Durchfahrtsstrafe oder Stop-and-go, jeweils nur, wenn du den Platz nicht zurückgibst. Zu schnell in der Box: bis 5 km/h darüber 5 s, bis 15 km/h Durchfahrtsstrafe, darüber Stop-and-go. Verschuldete Kollision 10 s, in der ersten Kurve 5 s. Zeitstrafen sitzt du beim nächsten Stopp ab oder sie kommen im Ziel dazu. Durchfahrtsstrafe und Stop-and-go musst du innerhalb von zwei Runden antreten, sonst kommt die schwarze Flagge.</p>
+    <p>Reifentemperatur: Blau ist zu kalt, Grün passt, Rot ist zu heiß. Kalte Reifen haben nach dem Stopp und hinter dem Safety-Car weniger Haftung, heiße verschleißen schneller.</p>
     <p>Streckenlimits wie in der Formel 1: Mindestens ein Rad muss Strecke oder weiße Linie berühren, Randsteine zählen nicht. Sonst wird die Runde gelöscht, im Rennen gibt es dazu einen Strike. Beim dritten kommt die schwarz-weiße Flagge, ab dem vierten je 5 Sekunden Strafe. Wer neben der Strecke überholt, muss den Platz zurückgeben, sonst gibt es 10 Sekunden.</p>
   </details>
   <div class="stick"><button class="go" id="go">Rennen starten</button></div>
@@ -175,7 +179,9 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 #btn2 #wx{position:static;box-sizing:border-box;height:44px;min-width:0;max-width:none;width:max-content;padding:2px 9px;gap:7px;border-radius:9px;pointer-events:none;line-height:1}#btn2 #wx b{font-size:13px;line-height:14px}#btn2 #wx span{font-size:11.5px;line-height:13px}#btn2 #wx svg{width:23px;height:23px}.slim #btn2 #wx b{display:none}
 #o-ty button,#o-wx button{font-size:13px;padding:4px 0}
 #wxdyn{display:flex;gap:10px;align-items:center;background:var(--ink2);border-radius:8px;padding:8px 10px}#wxdyn[hidden],#o-wx[hidden]{display:none}#wxdyn svg{width:30px;height:30px;flex:none}#wxdyn b{display:block;font-size:15px;font-weight:600;line-height:1.25}#wxdyn span{font-size:14px;color:var(--mute)}
-#boxp[hidden]{display:none}#boxp button.tip span::after{content:" ●";color:#54d17a}#rc i.wx{background:#7fd4ff}
+#boxp[hidden]{display:none}#boxp button.tip span::after{content:" ●";color:#54d17a}#rc i.wx{background:#7fd4ff}#rc i.ye{background:#ffd21f}#rc i.sc{background:#ff8a14}#rc i.gr{background:#2fbf5b}#rc i.rd{background:#e3202c}#flag.rd{display:block;background:#e3202c}#over .rt{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}#over .rt button{flex:1;min-width:84px;min-height:54px;border-radius:9px;background:var(--ink2);font:600 15px "Saira Condensed",sans-serif;display:grid;place-items:center;gap:3px;padding:6px}#over .rt button[aria-pressed=true]{background:var(--chalk);color:var(--ink)}
+#flag{position:absolute;left:0;right:0;top:0;height:6px;display:none}#flag.ye{display:block;background:#ffd21f}#flag.sc{display:block;background:repeating-linear-gradient(90deg,#ff8a14 0 40px,#3a2408 40px 60px)}#flag.gr{display:block;background:#2fbf5b}
+#tower .fl{margin:0 6px 4px;padding:0 5px;border-radius:4px;background:#ffd21f;color:#17130a;font-weight:700;white-space:nowrap}#tower .fl.sc{background:#ff8a14}#tower .fl.rd{background:#e3202c;color:#fff}#tower .fl.gr{background:#2fbf5b}#ty b{font-weight:600}
 #drs{display:grid;place-items:center;min-width:58px;border-radius:9px;background:rgba(12,24,19,.6);color:#8fa197;font:700 16px "Saira Condensed",sans-serif;pointer-events:none}#drs.on{background:#54d17a;color:#0b2114}
 .flat .seg button{font:500 16px "Saira Condensed","Arial Narrow",sans-serif;padding:4px 1px;min-width:0}.flat .seg button[aria-pressed=true]{font-weight:700}
 #o-wx{display:grid;grid-template-columns:1fr 1fr}
@@ -196,6 +202,7 @@ body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{r
 </style>
 <div id="hud" hidden>
   <div id="visor"></div><canvas id="drops" width="480" height="240" hidden></canvas>
+  <div id="flag"></div>
   <div id="tower" class="bx num"></div>
   <div id="times" class="bx num"><b id="lt">0:00.000</b><div id="secs"><i></i><i></i><i></i></div><p><span id="dl">Abstand</span><span id="dv">–</span></p><p><span>Letzte</span><span id="ll">–</span></p><p><span>Beste</span><span id="bl">–</span></p></div>
   <canvas id="map" width="344" height="256"></canvas>
@@ -226,6 +233,10 @@ body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{r
 <script src="cockpit.js"></script>
 <script src="v8klang.js"></script>
 <script src="sound.js"></script>
+<script src="reifen.js"></script>
+<script src="gegner.js"></script>
+<script src="rennleitung.js"></script>
+<script src="effekte.js"></script>
 <script src="game.js"></script>
 <script>
 // Als App gestartet: Vollbildknöpfe ausblenden. Offline-Kopie: zuerst das Netz, damit neue Versionen sofort ankommen
