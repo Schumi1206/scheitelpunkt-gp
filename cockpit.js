@@ -4,7 +4,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   // Handschuhnähte in der kräftigsten Teamfarbe, Ärmel in der Grundfarbe
   const viv = [c2, c3, c1].map(c => { const h = new THREE.Color(c).getHSL({}); return [h.s * (1 - Math.abs(h.l * 2 - 1)), c]; }).sort((a, b) => b[0] - a[0])[0][1], slv = '#' + new THREE.Color(c1).lerp(new THREE.Color('#000'), .3).getHexString();
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 2, .03, 6), V3 = (x, y, z) => new THREE.Vector3(x, y, z), R = rng(4);
-  const key = new THREE.DirectionalLight('#fff1d8', 2.6), amb = new THREE.HemisphereLight('#cfe4f5', '#2c2f2b', .7); S.add(key, key.target, amb, cam); key.target.position.set(0, -.2, -.4);
+  const key = new THREE.DirectionalLight('#fff1d8', 2.6), amb = new THREE.HemisphereLight('#cfe4f5', '#2c2f2b', .7); S.add(key, key.target, amb, cam); key.layers.enable(1); amb.layers.enable(1); key.target.position.set(0, -.2, -.4);
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .5, far: 4 }); key.shadow.bias = -.0008; key.shadow.normalBias = .004; key.shadow.radius = .25;
   // Oberflächen: Kohlefaser, Stoff, Gummi, Lack
   const carbonT = tex(64, 64, x => { for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { const w = (a + b) % 4 < 2, g = w ? x.createLinearGradient(a * 8, 0, a * 8 + 8, 0) : x.createLinearGradient(0, b * 8, 0, b * 8 + 8); g.addColorStop(0, w ? '#44484c' : '#2b2e31'); g.addColorStop(.5, w ? '#585d62' : '#363a3e'); g.addColorStop(1, w ? '#44484c' : '#2b2e31'); x.fillStyle = g; x.fillRect(a * 8, b * 8, 8, 8); } }, 1);
@@ -31,7 +31,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   { const f = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.4), new THREE.MeshStandardMaterial({ color: '#0b0c0d', roughness: 1 })); f.rotation.x = -Math.PI / 2; f.position.set(0, -.6, -.2); S.add(f); }
   band(rim.slice(2, 9).map(q => [q[0] * .82, -.315 - .05 * Math.abs(q[0]), Math.min(-.95, q[2] * 1.95)]), off(1.01, .006, 1.01).slice(2, 9), { mat: paint, col: c1 });
   // Kleine Windabweiser-Scheibe
-  { const o = band(rim.slice(3, 8), rim.slice(3, 8).map(q => [q[0] * .94, q[1] + .034, q[2] + .035]), { mat: new THREE.MeshPhysicalMaterial({ color: '#9fb4bd', transparent: true, opacity: .1, roughness: .08, clearcoat: 1, depthWrite: false }), col: '#fff' }); o.castShadow = false; }
+  { const o = band(rim.slice(3, 8), rim.slice(3, 8).map(q => [q[0] * .94, q[1] + .034, q[2] + .035]), { mat: new THREE.MeshPhysicalMaterial({ color: '#9fb4bd', transparent: true, opacity: .1, roughness: .08, clearcoat: 1, depthWrite: false }), col: '#fff' }); o.castShadow = false; o.layers.set(1); } // Scheibe: eigene Ebene, wird nach der Strecke gezeichnet
   // Lenksäule und Träger
   add(new Geo().add(loft([[0, 0, 0, .34, .09], [.1, .012, 0, .24, .05]], 18), '#ffffff', { p: [0, -.285, -.6], r: [0, Math.PI / 2, 0] }).add(new THREE.CylinderGeometry(.021, .026, .13, 18), '#8a8f95', { p: [0, -.232, -.525], r: [1.25, 0, 0] }), dull);
 
@@ -70,18 +70,20 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   const LC = i => i < 5 ? '#26e06a' : i < 10 ? '#ff2f26' : '#4a7dff', DARK = new THREE.Color('#15181a'), LCOL = leds.map((_, i) => new THREE.Color(LC(i)));
 
   // Hände: Handrücken außen, Daumen vorne auf dem Lenkrad, Finger greifen nach hinten
-  const HG = gloveGeo(), hm = gloveMat(viv);
+  const HG = gloveGeo(), hm = gloveMat(viv), GP = [.146, 0, .012], hands = [];
   for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(s > 0 ? HG.r : HG.l, hm); h.castShadow = h.receiveShadow = true; W.add(h);
+    // Drehpunkt am Griff, damit die Hand beim Einlenken nachgeben kann
+    const piv = new THREE.Group(), H = new THREE.Group(); piv.position.set(s * GP[0], GP[1], GP[2]); H.position.set(-s * GP[0], -GP[1], -GP[2]); piv.add(H); W.add(piv); piv.userData.s = s; hands.push(piv);
+    const h = new THREE.Mesh(s > 0 ? HG.r : HG.l, hm); h.castShadow = h.receiveShadow = true; H.add(h);
     // Bund mit gestricktem Bündchen und Klettriegel; oval im Querschnitt
     const o = k => HG.WR.map((v, i) => v - HG.D[i] * k), M4 = new THREE.Matrix4().makeBasis(V3(...HG.D), V3(...HG.BK), V3(...HG.LAT)).setPosition(V3(...HG.WR)), put = g => { g.applyMatrix4(M4); if (s < 0) { g.scale(-1, 1, 1); const x = g.index; for (let i = 0; i < x.count; i += 3) { const q = x.getX(i); x.setX(i, x.getX(i + 1)); x.setX(i + 1, q); } g.computeVertexNormals(); } return g; };
-    const kn = new Geo(), sec = []; for (let i = 0; i <= 26; i++) { const t = i / 26, r = i % 2 ? .0012 : 0; sec.push([-.022 - t * .032, 0, 0, .0605 + t * .006 + r, .0405 + t * .012 + r]); } sec.push([-.0535, 0, 0, .052, .042]); kn.add(put(loft(sec, 40, .9)), '#24272b'); add(kn, cloth, W, 170);
-    const st = new Geo().add(put(loft([[-.0155, 0, 0, .061, .043], [-.017, 0, 0, .0685, .0485], [-.0345, 0, 0, .0695, .0505], [-.036, 0, 0, .064, .0455]], 40, .9)), viv), tab = new THREE.BoxGeometry(.0125, .0022, .021, 1, 1, 6); { const p = tab.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + .005; p.setXYZ(i, p.getX(i) - .0275, p.getY(i) + .0262 - z * z * 22, z); } } st.add(put(tab), '#e4e2db'); add(st, cloth, W, 170);
+    const kn = new Geo(), sec = []; for (let i = 0; i <= 26; i++) { const t = i / 26, r = i % 2 ? .0012 : 0; sec.push([-.022 - t * .032, 0, 0, .0605 + t * .006 + r, .0405 + t * .012 + r]); } sec.push([-.0535, 0, 0, .052, .042]); kn.add(put(loft(sec, 40, .9)), '#24272b'); add(kn, cloth, H, 170);
+    const st = new Geo().add(put(loft([[-.0155, 0, 0, .061, .043], [-.017, 0, 0, .0685, .0485], [-.0345, 0, 0, .0695, .0505], [-.036, 0, 0, .064, .0455]], 40, .9)), viv), tab = new THREE.BoxGeometry(.0125, .0022, .021, 1, 1, 6); { const p = tab.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + .005; p.setXYZ(i, p.getX(i) - .0275, p.getY(i) + .0262 - z * z * 22, z); } } st.add(put(tab), '#e4e2db'); add(st, cloth, H, 170);
   }
   const pr = []; for (let i = 0; i <= 26; i++) { const t = i / 26; pr.push(new THREE.Vector2(mix(.05, .0275, t) * (1 + .055 * Math.sin(t * 41) * (1 - t * .4) + .03 * Math.sin(t * 17 + 1)), t - .5)); }
   const arms = [-1, 1].map(s => { const L = new THREE.LatheGeometry(pr, 22); L.computeVertexNormals(); const o = add(new Geo().add(L, slv).add(new THREE.CylinderGeometry(.0415, .0428, .03, 22), '#d9d6cd', { p: [0, -.06, 0] }), cloth, S, 60); o.material = cloth; o.userData.s = s; return o; });
 
-  const a = V3(), b = V3(), up = V3(0, 1, 0); let hs = 0, auto = false, soft = 0, rot = 0, look = 0, bx = 0, bz = 0, n = 0, dt2 = 0, blink = 0;
+  const a = V3(), b = V3(), fd = V3(), up = V3(0, 1, 0); let hs = 0, auto = false, soft = 0, rot = 0, look = 0, bx = 0, bz = 0, n = 0, dt2 = 0, blink = 0;
   function screen(d) {
     const F = (z, w = 700) => `${w} ${z}px "Saira Condensed","Arial Narrow",sans-serif`, t = (s, px, py, z, c = '#f3f5f4', al = 'center') => { x.font = F(z); x.textAlign = al; x.fillStyle = c; x.fillText(s, px, py); }, GR = '#8b979c'; blink++;
     const inv = d.lim && blink % 8 < 5; x.fillStyle = inv ? '#ffd21f' : '#050708'; x.fillRect(0, 0, 640, 340);
@@ -105,13 +107,17 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
     }, free() { rt.dispose(); key.shadow.map?.dispose(); S.traverse(m => { m.geometry?.dispose(); if (m.material) { m.material.map?.dispose(); m.material.dispose(); } }); }, off: { x: .42, y: 1.0 },
     update(p, main, dt, rd, scene, data, quick) {
       const au = !!(p.pit && !p.pit.man && p.pit.st !== 'man'); if (au !== auto) { auto = au; soft = 1; } soft = Math.max(0, soft - dt * 1.6); // beim Wechsel zwischen Fahrer und Automatik weich überblenden
-      rot += ((au ? p.wa || 0 : clamp(p.st || 0, -1, 1) * clamp(26 / Math.max(14, p.v), .42, 1.55)) - rot) * Math.min(1, dt * mix(26, 5, soft)); W.rotation.z = -rot;
+      rot += ((au ? p.wa || 0 : clamp(p.st || 0, -1, 1) * clamp(26 / Math.max(14, p.v), .42, 1.12)) - rot) * Math.min(1, dt * mix(26, 5, soft)); W.rotation.z = -rot;
       look += (clamp((p.r || 0) * .09, -.11, .11) - look) * Math.min(1, dt * 7); bx += (clamp((p.ay || 0) * -.0006, -.022, .022) - bx) * Math.min(1, dt * 7); bz += (clamp((p.ax || 0) * .0006, -.03, .012) - bz) * Math.min(1, dt * 7);
       hs += ((p.gy || 0) - hs) * Math.min(1, dt * 5); const j = p.v > 5 ? .0005 * Math.min(1, p.v / 40) : 0; cam.position.set(bx, clamp((hs - (p.gy || 0)) * .45, -.012, .012) + (Math.random() - .5) * j, bz); // Kopf bleibt träge, das Cockpit hebt und senkt sich
       cam.rotation.set(-.075, -look, 0, 'YXZ'); cam.fov = 44 + p.v * .025; // eigener Bildwinkel, unabhängig von der Strecke
       cam.aspect = main.aspect; cam.updateProjectionMatrix();
       const Ch = Math.cos(p.h), Sh = Math.sin(p.h); key.position.set((-70 * Sh + 45 * Ch) / 75, 1.35, -.4 - (70 * Ch + 45 * Sh) / 75); // Sonne dreht sich mit der Fahrtrichtung
-      W.updateWorldMatrix(true, false); for (const m of arms) { const s = m.userData.s; a.set(s * (HG.WR[0] - HG.D[0] * .046), HG.WR[1] - HG.D[1] * .046, HG.WR[2] - HG.D[2] * .046).applyMatrix4(W.matrixWorld); b.set(s * .34, -.58, .06); const l = a.distanceTo(b); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(up, a.clone().sub(b).normalize()); m.scale.set(1, l, 1); }
+      W.updateWorldMatrix(true, false); arms.forEach((m, i) => { const s = m.userData.s, P = hands[i], hi = Math.max(0, rot * -s), lo = Math.max(0, rot * s); // hi: diese Hand geht nach oben
+        P.rotation.set(0, 0, rot * (hi > 0 ? .62 : .3)); P.updateWorldMatrix(false, true); const M = P.children[0].matrixWorld;
+        a.set(s * (HG.WR[0] - HG.D[0] * .046), HG.WR[1] - HG.D[1] * .046, HG.WR[2] - HG.D[2] * .046).applyMatrix4(M); fd.set(-s * HG.D[0], -HG.D[1], -HG.D[2]).transformDirection(M);
+        b.set(s * (.34 + .1 * hi), -.58 + .12 * hi, .06 + .1 * hi).sub(a); const l = b.length(); b.normalize().lerp(fd, Math.min(.6, .5 * hi + .3 * lo)).normalize().multiplyScalar(l).add(a); // Unterarm möglichst in einer Linie mit der Hand
+        m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(up, a.clone().sub(b).normalize()); m.scale.set(1, l, 1); });
       dt2 -= dt; if (dt2 <= 0) { dt2 = .07; screen(data()); }
       if (n++ % (quick ? 5 : 3) === 0) { const y = p.o.position.y; rear.position.set(p.x - Ch * 2.9, y + 1.15, p.z - Sh * 2.9); rear.lookAt(p.x - Ch * 40, y + .2 - 37 * data.slope, p.z - Sh * 40); const au = rd.shadowMap.autoUpdate; rd.shadowMap.autoUpdate = false; rd.setRenderTarget(rt); rd.clear(); rd.render(scene, rear); rd.setRenderTarget(null); rd.shadowMap.autoUpdate = au; }
     },

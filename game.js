@@ -130,7 +130,7 @@ function start() {
   Object.assign(G, { on: true, paused: false, done: false, race, laps: race ? O.laps : 999, t: 0, state: race ? 'lights' : 'go', lt: 0, lit: 0, hold: .6 + Math.random() * 2, snaps: [], snapT: 0, rews: 3, rec: [], recT: 0, trace: [], sessBest: null, wearF: race ? clamp(9 / O.laps, .55, 1.5) : .3, ex: 0, give: null, launch: 0, thrT: 0 });
   if (!race) loadGhost(); inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('b-box').hidden = !race; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  camMode = O.cam; camUI(); mapPath(); fpsReset(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l', heavy: 'w' }[O.wx]}`;
 /* Wetter für Menü und Rennen festlegen */
@@ -468,7 +468,10 @@ function ckData() {
 }
 function paintFrame(dt = .016) {
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
-  if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; rd.render(scene, cam); rd.autoClear = false; rd.clearDepth(); rd.render(ck.scene, ck.cam); rd.autoClear = true; ck.fit(SW, SH); }
+  if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
+    // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
+    const gl = rd.getContext(), sm = rd.shadowMap; gl.depthRange(0, .02); sm.autoUpdate = ckSh = !ckSh; /* Schatten im Cockpit nur jedes zweite Bild neu */ rd.render(ck.scene, ck.cam); sm.autoUpdate = true; rd.autoClear = false; gl.depthRange(.02, 1); rd.render(scene, cam);
+    gl.depthRange(0, .02); sm.autoUpdate = false; ck.cam.layers.set(1); rd.render(ck.scene, ck.cam); ck.cam.layers.set(0); sm.autoUpdate = true; gl.depthRange(0, 1); rd.autoClear = true; ck.fit(SW, SH); }
   else rd.render(scene, cam);
 }
 // Tropfen auf dem Visier
@@ -504,6 +507,7 @@ function viewMenu(dt) {
 }
 let last = 0, acc = 0, slow = 0, frames = 0;
 // Bildrate: laufende Anzeige und Zusammenfassung fürs ganze Rennen
+let ckSh = false, grace = 3, good = 0, need = 2; // Schärfe selbst nachregeln
 const FP = { n: 0, t: 0, w: 0, c: 0, skip: 0, h: new Uint32Array(500), all: 0, ms: 0 };
 function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all: 0, ms: 0 }); FP.h.fill(0); $('fps').hidden = !O.fps; $('fps').textContent = 'Bildrate wird gemessen'; }
 function fpsAdd(ms, cpu) {
@@ -519,7 +523,13 @@ function frame(now) {
   if (G.on && !G.paused) tick(dt); else if (!G.on && T && G.cars[0]) viewMenu(dt); else return;
   paintFrame(dt); fpsAdd(raw, performance.now() - c0);
   // Auflösung senken, wenn das Gerät nicht nachkommt
-  frames++; slow += dt; if (slow > 2) { if (frames / slow < 42 && G.on) { if (ratio > .7) { ratio *= .82; rd.setPixelRatio(ratio); } else if (!O.gfx && !shOff) { shOff = true; sun.castShadow = false; } } slow = frames = 0; }
+  if (!G.on) { slow = frames = 0; grace = 3; return; } if (grace > 0) { grace -= dt; return; } // Laderuckler am Start zählen nicht
+  frames++; slow += dt; if (slow > 2) {
+    const f = frames / slow; good = f >= 57 ? good + 1 : 0; const top = Math.min(devicePixelRatio || 1, 1.35);
+    if (f < 42) { if (ratio > .7) { ratio *= .82; rd.setPixelRatio(ratio); } else if (!shOff) { shOff = true; sun.castShadow = false; } need = Math.min(60, need * 2); good = 0; }
+    else if (good >= need && ratio < top - .01) { ratio = Math.min(top, ratio / .82); rd.setPixelRatio(ratio); good = 0; } // wieder schärfer, wenn es länger flüssig läuft; nach jedem Rückfall mit mehr Geduld
+    slow = frames = 0;
+  }
 }
 function tick(dt) { if (G.freeze > 0) { G.freeze -= dt; } else { acc += dt; const h = 1 / 120; let n = 0; while (acc >= h && n++ < 14) { readInput(h); if (G.paused) return; step(h); acc -= h; } if (n >= 14) acc = 0; } if (G.endT > 0 && (G.endT -= dt) <= 0) return results(); for (const c of G.cars) pose(c, dt); view(dt); crewView(dt); hud(dt); snd.update(G.me); }
 
