@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="de-AT"><head><meta charset="utf-8">
+<title>Scheitelpunkt GP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Scheitelpunkt GP: 3D-Formel-Rennspiel im Browser">
+<meta name="theme-color" content="#0c1813">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Scheitelpunkt">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:'Saira';font-weight:400;font-display:swap;src:url(fonts/saira-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Saira';font-weight:500;font-display:swap;src:url(fonts/saira-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Saira';font-weight:600;font-display:swap;src:url(fonts/saira-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:500;font-display:swap;src:url(fonts/saira-condensed-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:600;font-display:swap;src:url(fonts/saira-condensed-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:700;font-display:swap;src:url(fonts/saira-condensed-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:800;font-display:swap;src:url(fonts/saira-condensed-latin-800-normal.woff2) format('woff2')}
+
+/* Farben: Tannendunkel, Kreideweiß, ein Signalorange. Eine Palette für alle Themen, das Spiel spielt im Freien bei Tag. */
+:root{--ink:#10211b;--ink2:#1c332a;--chalk:#f5f4ee;--mute:#b4c2b9;--sig:#ff5a1f;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--chalk);font:16px/1.45 Saira,system-ui,sans-serif}
+h1,h2,h3,.c{font-family:"Saira Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+/* Bühne: am Handy im Hochformat um 90° gedreht, damit das Spiel immer quer läuft */
+#stage{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;transform-origin:0 0}
+.turn #stage{--sat:env(safe-area-inset-right,0px);--sar:env(safe-area-inset-bottom,0px);--sab:env(safe-area-inset-left,0px);--sal:env(safe-area-inset-top,0px)}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#m-fs[hidden],#b-fs[hidden]{display:none!important}
+</style></head><body>
+<div id="stage">
+<canvas id="cv" aria-label="Rennansicht"></canvas>
+<div id="ckd" aria-hidden="true" hidden></div>
+
+<style>
+#menu{position:fixed;inset:0;display:flex;align-items:stretch}
+#menu .pane{width:min(460px,100%);background:var(--ink);padding:calc(22px + var(--sat)) 26px calc(16px + var(--sab)) calc(26px + var(--sal));overflow-y:auto;display:flex;flex-direction:column;gap:17px}
+#menu h1{font-size:50px;font-weight:800}
+#menu .sub{color:var(--mute);margin:4px 0 0}
+#menu .pane>*{flex:none}
+.trk{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory}
+.trk button{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;text-align:left;background:var(--ink2);border-radius:10px;padding:12px}
+.trk button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sig)}
+.trk svg{width:104px;height:84px}.trk b{font:700 24px/1.1 "Saira Condensed",sans-serif;display:block}.trk span{color:var(--mute);font-size:14px;display:block}
+.row{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center}
+.row>label,.row>span{color:var(--mute)}
+#nm{display:grid;gap:12px;margin:10px 0}#nm fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}#nm legend{display:flex;align-items:center;gap:7px;padding:0 0 5px;font-weight:600;font-size:15px}#nm legend{width:100%}#nm legend span{margin-right:auto}#nm input[type=color]{flex:none;width:44px;min-height:34px;height:34px;padding:3px;grid-column:auto;cursor:pointer}
+#nm-t{display:block;width:100%;box-sizing:border-box;margin:10px 0 8px;padding:9px 10px;border:1px solid #476052;border-radius:7px;background:var(--ink2);color:inherit;font:16px/1.35 inherit;font-family:inherit;resize:vertical;user-select:text;-webkit-user-select:text}#nm-t::placeholder{color:var(--mute);opacity:1}#nm-m:empty{display:none}
+#nm input{min-width:0;width:100%;box-sizing:border-box;min-height:42px;padding:6px 10px;border:1px solid #476052;border-radius:7px;background:var(--ink2);font-size:16px;user-select:text;-webkit-user-select:text}#nm input:first-of-type{grid-column:1/-1;font-weight:600}#nm input::placeholder{color:var(--mute);opacity:1}
+.tmn{display:block;color:var(--mute);font-size:12px;font-weight:500;line-height:1.1}tr.me .tmn{color:inherit}
+.nmr{min-height:40px;padding:6px 14px;border-radius:7px;background:var(--ink2);font-size:15px}
+.seg{display:flex;background:var(--ink2);border-radius:8px;padding:3px}
+.seg button{flex:1;min-height:40px;border-radius:6px;padding:4px 3px;font-size:15px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--chalk);color:var(--ink);font-weight:600}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.hdr{display:flex;gap:8px;align-items:center;flex:none}.fsb svg{width:22px;height:22px;display:block;margin:auto}.fsb path{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.fsb .c,.fsb.full .o{display:none}.fsb.full .c{display:inline}#m-fs{width:46px;height:46px;border-radius:9px;background:var(--ink2)}#fsn{margin:0;font-size:14px;color:var(--mute)}
+body,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#hud,#hud *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}button{touch-action:manipulation}
+#sinfo{margin:-8px 0 0;font-size:14px;color:var(--mute)}
+.go[disabled]{opacity:.75}
+details{border-top:1px solid #35503f;padding-top:12px}summary{cursor:pointer;min-height:30px;font-weight:600}
+details .row{margin-top:10px}details p{color:var(--mute);font-size:14px;margin:12px 0 0}
+kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padding:1px 6px;color:var(--chalk)}
+.go{background:var(--sig);color:#190800;font:800 26px "Saira Condensed",sans-serif;min-height:58px;border-radius:10px;width:100%;flex:none}
+.stick{position:sticky;bottom:calc(-16px - var(--sab));background:var(--ink);padding:10px 0 calc(16px + var(--sab));margin:auto 0 calc(-16px - var(--sab))}
+.port #menu{align-items:flex-end}.port #menu .pane{width:100%;max-height:74%;padding:18px 18px calc(16px + var(--sab));gap:13px;border-radius:18px 18px 0 0}.port #menu h1{font-size:40px}.port .row{grid-template-columns:86px 1fr}
+.flat #menu .pane{gap:11px;padding-top:12px;width:min(420px,58%)}.flat #menu h1{font-size:34px}
+</style>
+<main id="menu" hidden><div class="pane">
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.</p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
+  <div class="trk" id="trk"></div>
+  <div class="seg" id="o-mode"></div>
+  <div class="row race"><span>Runden</span><div class="seg" id="o-laps"></div></div>
+  <div class="row race"><span>Autos</span><div class="seg" id="o-cars"></div></div>
+  <div class="row race"><span>Gegner</span><div class="seg" id="o-ai"></div></div>
+  <div class="row race"><span>Startplatz</span><div class="seg" id="o-grid"></div></div>
+  <div class="row"><span>Reifen</span><div class="seg" id="o-ty"></div></div>
+  <div class="row"><span>Wetter</span><div><div class="seg" id="o-wx"></div><div id="wxdyn" hidden></div></div></div>
+  <div class="row"><span>Ton</span><div class="seg" id="o-snd"></div></div>
+  <p id="sinfo" hidden></p>
+  <div class="row"><span>Kamera</span><div class="seg" id="o-cam"></div></div>
+  <details><summary>Teams, Fahrer und Farben</summary>
+    <p>Je Team: Teamname, Fahrer 1, Fahrer 2. Die drei Farbfelder sind Grundfarbe und zwei Akzente. Leere Felder behalten den Namen des Spiels. Gespeichert wird nur auf diesem Gerät.</p>
+    <textarea id="nm-t" rows="4" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Namensliste einfügen" placeholder="Ganze Liste hier einfügen, ein Name je Zeile"></textarea>
+    <button class="nmr" id="nm-i">Liste übernehmen</button>
+    <p id="nm-m" role="status"></p>
+    <div id="nm"></div>
+    <button class="nmr" id="nm-r">Alle zurücksetzen</button>
+  </details>
+  <details><summary>Fahrhilfen und Steuerung</summary>
+    <div class="row tonly"><span>Lenkweg</span><div class="seg" id="o-ls"></div></div>
+    <div class="row"><span>Schaden</span><div class="seg" id="o-dm"></div></div>
+    <div class="row"><span>Lenkhilfe</span><div class="seg" id="o-as"></div></div>
+    <div class="row"><span>Bremshilfe</span><div class="seg" id="o-ab"></div></div>
+    <div class="row"><span>Ideallinie</span><div class="seg" id="o-ln"></div></div>
+    <div class="row"><span>Gas</span><div class="seg" id="o-ag"></div></div>
+    <p>Tastatur: Pfeile oder <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, <kbd>B</kbd> Box, in der Gasse <kbd>1</kbd> bis <kbd>5</kbd> für die Reifen, <kbd>R</kbd> Rückblende, <kbd>C</kbd> Kamera, <kbd>P</kbd> Pause, <kbd>F</kbd> Vollbild.</p>
+    <p>Handy: Auf der ganzen linken Bildschirmhälfte lenkst du, indem du den Daumen aufsetzt und seitlich ziehst. Rechts sind Gas und Bremse, darüber Box: antippen und den Stopp ansagen. Die Reifen wählst du in der Boxengasse, vom Einsetzen des Limiters bis zu deinem Standplatz. Der grüne Punkt markiert die schnellste Mischung. Zum Stopp hältst du dich nach Kurve 9 rechts und bremst bis zur Limitlinie auf 80 km/h, sonst gibt es 5 Sekunden Strafe. Ab der Linie fährt das Auto selbst: Tempo, Anhalten und Ausfahrt. DRS öffnet von selbst, wenn du in einer DRS-Zone höchstens eine Sekunde hinter dem Vordermann bist, ab der zweiten Runde und nur im Trockenen. Gamepad: linker Stick und Schultertasten, falls dein Browser es freigibt.</p>
+    <p>Pflichtstopp: Im trockenen Rennen musst du mindestens zwei verschiedene Trockenmischungen fahren (Soft, Medium, Hart), sonst wirst du disqualifiziert. Solange der Stopp offen ist, steht „Box !“ auf der Taste. Wer im Rennen Inter oder Regenreifen verwendet, ist davon befreit.</p>
+    <p>Wetter: Rennen über mehr als fünf Runden haben wechselndes Wetter. Slicks sind bis zu einer feuchten Strecke am schnellsten, danach Inter, bei viel Wasser Regenreifen. Nach dem Regen trocknet zuerst die Ideallinie ab, daneben bleibt es länger rutschig.</p>
+    <p>Streckenlimits wie in der Formel 1: Mindestens ein Rad muss Strecke oder weiße Linie berühren, Randsteine zählen nicht. Sonst wird die Runde gelöscht, im Rennen gibt es dazu einen Strike. Beim dritten kommt die schwarz-weiße Flagge, ab dem vierten je 5 Sekunden Strafe. Wer neben der Strecke überholt, muss den Platz zurückgeben, sonst gibt es 10 Sekunden.</p>
+  </details>
+  <div class="stick"><button class="go" id="go">Rennen starten</button></div>
+</div></main>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#hud .bx{position:absolute;background:rgba(12,24,19,.8);border-radius:8px}
+#tower{left:calc(12px + var(--sal));top:calc(12px + var(--sat));width:158px;padding:8px 0;font:600 16px/23px "Saira Condensed",sans-serif}
+#tower h2{font-size:17px;padding:0 9px 6px;white-space:nowrap}
+#tower div{display:grid;grid-template-columns:19px 7px 34px 1fr 11px;gap:5.5px;padding:0 9px;align-items:center}
+#tower i{height:17px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.28)}#tower em{font-style:normal;text-align:right;color:var(--mute);font-weight:500}#tower div.me{background:var(--chalk);color:var(--ink)}#tower div.me em{color:var(--ink)}
+#tower u{width:11px;height:11px;border-radius:50%;border:3px solid}
+#times{right:calc(12px + var(--sar));top:calc(12px + var(--sat));width:172px;padding:9px 12px;font:600 17px/1.3 "Saira Condensed",sans-serif}
+#times b{font-size:29px;font-weight:700;display:block;line-height:1.1}#times p{margin:3px 0 0;display:flex;justify-content:space-between;font-size:15px;color:var(--mute)}#times p span:last-child{color:var(--chalk)}
+#secs{display:flex;gap:3px;margin-top:7px}#secs i{flex:1;height:5px;border-radius:2px;background:#476052}
+#map{right:calc(12px + var(--sar));top:calc(158px + var(--sat));width:172px;height:128px;position:absolute}
+#cn{position:absolute;right:calc(12px + var(--sar));top:calc(290px + var(--sat));width:172px;text-align:center;font:600 16px "Saira Condensed",sans-serif;text-shadow:0 1px 4px #000}
+#dash{left:50%;bottom:calc(14px + var(--sab));transform:translateX(-50%);width:326px;padding:9px 14px 11px}
+#rpm{display:flex;gap:3px;height:9px;margin-bottom:6px}#rpm i{flex:1;border-radius:2px;background:#34463d}
+#dash .m{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center}
+#spd{font:700 42px/1 "Saira Condensed",sans-serif}#spd small{font-size:15px;font-weight:500;color:var(--mute);margin-left:4px}
+#gear{font:800 50px/1 "Saira Condensed",sans-serif;text-align:center}
+#ckd{position:absolute;inset:0;overflow:hidden;pointer-events:none}#ckd[hidden]{display:none}#ckd canvas{position:absolute;left:0;top:0;width:320px;height:170px;transform-origin:0 0}
+#ty{font:600 15px/1.35 "Saira Condensed",sans-serif;text-align:right}#ty span{display:block;white-space:nowrap}
+#bat{height:7px;background:#34463d;border-radius:3px;margin-top:7px;overflow:hidden}#bat i{display:block;height:100%;background:#ffd21f;transform-origin:0 0}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font:700 27px/1.15 "Saira Condensed",sans-serif;text-align:center;background:var(--chalk);color:var(--ink);padding:9px 18px;border-radius:8px;max-width:88vw;opacity:0;transition:opacity .2s}
+#msg.on{opacity:1}#msg.bad{background:var(--sig);color:#190800}
+#lamps{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:flex;gap:10px;background:#0b0f0d;padding:12px 14px;border-radius:12px}#lamps i{width:34px;height:34px;border-radius:50%;background:#2c1214}#lamps i.on{background:#ff1e2d;box-shadow:0 0 22px #ff1e2d}
+#btns{position:absolute;right:calc(12px + var(--sar));bottom:calc(14px + var(--sab));display:flex;gap:8px;pointer-events:auto}
+.b{white-space:nowrap;min-width:52px;min-height:46px;padding:4px 10px;border-radius:9px;background:rgba(12,24,19,.82);font:700 16px/1.05 "Saira Condensed",sans-serif;pointer-events:auto;touch-action:none;color:var(--chalk)}
+.b.on{background:var(--chalk);color:var(--ink)}.b.hot{background:var(--sig);color:#190800}.b[disabled]{opacity:.45}
+#pad,#gas,#brk{position:absolute;pointer-events:auto;touch-action:none;display:none}
+#pad{left:0;bottom:0;width:50%;height:46%}
+#gas,#brk{padding:0;border-radius:14px;font:800 20px "Saira Condensed",sans-serif;border:2px solid rgba(245,244,238,.55);background:rgba(12,24,19,.6)}
+#gas{right:calc(14px + var(--sar));bottom:calc(16px + var(--sab));width:78px;height:var(--ph,118px)}#brk{right:calc(100px + var(--sar));bottom:calc(16px + var(--sab));width:78px;height:var(--ph,118px)}
+#gas.on{background:#eef5ec;color:var(--ink)}#brk.on{background:var(--sig);color:#190800}
+.touch #pad,.touch #gas,.touch #brk{display:block}
+.touch #dash{width:232px;padding:6px 10px 8px}.touch #spd{font-size:30px}.touch #spd small{display:none}.touch #brk{font-size:17px}.touch #gear{font-size:36px}.touch #ty{font-size:13px}.touch #dash .m{grid-template-columns:1fr 34px 1fr}
+.touch #btns{bottom:calc(var(--ph,118px) + 26px + var(--sab));flex-wrap:wrap;justify-content:flex-end;width:170px}
+.port .touch #dash{bottom:calc(152px + var(--sab));left:calc(12px + var(--sal));transform:none;width:min(210px,50vw)}.port #tower{width:138px;font-size:15px;line-height:21px}.port #tower div{gap:5px;padding:0 8px}.port #times{width:148px}.port #times b{font-size:25px}.port #map{width:128px;height:96px}.port #cn{width:128px;top:calc(256px + var(--sat))}.port .touch #btns{width:168px;bottom:calc(148px + var(--sab))}.port #lamps{top:36%}.port #msg{top:42%;font-size:23px}
+.flat #cn{display:none}.flat #map{top:calc(8px + var(--sat));right:calc(180px + var(--sar));width:112px;height:80px}.flat #times{width:158px;top:calc(8px + var(--sat));padding:6px 10px}.flat #times b{font-size:23px}.flat #tower{top:calc(8px + var(--sat));padding:5px 0;font-size:14px;line-height:19px;width:140px}.flat #tower h2{padding-bottom:2px}.flat #msg{top:27%;font-size:21px}.flat .touch #btns{bottom:calc(var(--ph,118px) + 24px + var(--sab));width:auto;flex-wrap:nowrap}.flat .b{min-height:44px;min-width:46px;padding:4px 7px}
+#over{position:fixed;inset:0;background:rgba(10,22,17,.96);display:grid;place-items:center;overflow:auto;padding:calc(16px + var(--sat)) 14px calc(16px + var(--sab))}
+#over .p{width:min(560px,100%)}#over h2{font-size:42px;font-weight:800;margin-bottom:4px}#over p{margin:0 0 14px;color:var(--mute)}
+#over table{width:100%;border-collapse:collapse;font:500 17px/1.2 "Saira Condensed",sans-serif;margin-bottom:16px}#over td,#over th{padding:5px 6px;text-align:left;border-bottom:1px solid #2f483c}#over th{color:var(--mute);font-weight:500}#over td:nth-child(n+3),#over th:nth-child(n+3){text-align:right}#over tr.me td{background:var(--chalk);color:var(--ink)}
+#over .acts{display:grid;gap:9px}#over .acts button{min-height:50px;border-radius:9px;background:var(--ink2);font:700 20px "Saira Condensed",sans-serif}#over .acts button:first-child{background:var(--sig);color:#190800}
+#load{position:fixed;inset:0;background:var(--ink);display:grid;place-content:center;text-align:center;gap:6px}#load h1{font-size:44px;font-weight:800}#load p{margin:0;color:var(--mute);padding:0 20px}
+#btn2{position:absolute;right:calc(12px + var(--sar));bottom:calc(68px + var(--sab));display:flex;gap:8px;pointer-events:auto}
+.touch #btns{width:auto;flex-wrap:nowrap}.touch #btn2{bottom:auto;right:auto;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%)}
+.flat #btn2{top:calc(8px + var(--sat));gap:6px;left:calc(50% - 8px)}
+.flat #map{left:calc(12px + var(--sal));right:auto;top:calc(136px + var(--sat));width:124px;height:92px}
+.flat #lamps{top:64px;padding:8px 12px}.flat #lamps i{width:26px;height:26px}.flat #msg{top:112px;width:max-content;max-width:62%}
+.port.touch #btn2{top:auto;bottom:calc(200px + var(--sab))}
+.flat .p{margin:auto}.flat #over{display:flex;padding-top:calc(12px + var(--sat));padding-bottom:0}.flat #over h2{font-size:32px}.flat #over p{margin-bottom:8px}.flat #over td,.flat #over th{padding:3px 6px}
+.flat #over .acts{grid-auto-flow:column;grid-auto-columns:1fr;position:sticky;bottom:0;background:#0a1611;padding:8px 0 calc(12px + var(--sab))}
+.ty{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;border:5px solid;background:#121614;color:#f5f4ee;font:800 14px/1 "Saira Condensed","Arial Narrow",sans-serif;font-style:normal;vertical-align:middle}
+#b-box .ty{width:26px;height:26px;border-width:4px;font-size:12px}
+#boxp{display:flex;gap:4px;padding:5px;border-radius:12px;background:rgba(12,24,19,.95)}#boxp button{width:54px;min-height:56px;border-radius:8px;display:grid;place-items:center;align-content:center;gap:3px;padding:3px 0;font:600 13px/1 "Saira Condensed","Arial Narrow",sans-serif;touch-action:none}#boxp button b{font-size:22px;height:32px;line-height:32px}#boxp button[aria-pressed=true][data-t]:not([data-t=""]){background:var(--chalk);color:var(--ink)}
+/* wenig Höhe: nur Rundenzeit und Abstand, damit DRS und Box frei bleiben */
+.flat.low #map{top:calc(136px + var(--sat));width:88px;height:66px}.flat.low #wx{top:calc(203px + var(--sat))}.low #times p:nth-of-type(n+2){display:none}.low #times{padding-bottom:5px}.low .touch #btns,.low.touch #btns{bottom:calc(var(--ph,118px) + 22px + var(--sab))}
+#btns.sel>*:not(#boxp){display:none}
+#pitst{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:8px 16px 8px 10px;border-radius:12px;background:rgba(12,24,19,.93);white-space:nowrap}#pitst.hot{background:var(--sig)}#pitst.hot b,#pitst.hot span{color:#190800}#pitst b{display:block;font:700 20px/1.1 "Saira Condensed","Arial Narrow",sans-serif}#pitst b.big{font-size:34px}#pitst span{color:var(--mute);font-size:14px;line-height:1.2}#pitst em{font-style:normal;color:var(--mute)}#pitst .ty{width:38px;height:38px;font-size:16px}.flat #pitst{top:60px}
+#rc{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;padding:8px 16px 8px 12px;border-radius:12px;background:rgba(12,24,19,.94);white-space:nowrap}#rc[hidden]{display:none}.flat #rc{top:60px}.flat.ckp #rc,.flat.ckp #pitst{top:112px}.flat.ckp #msg{top:122px}.flat.ckp #lamps{top:112px}.flat #msg{top:126px}
+#rc b{display:block;font:700 19px/1.1 "Saira Condensed","Arial Narrow",sans-serif}#rc span{color:var(--mute);font-size:14px;line-height:1.2}#rc i{width:34px;height:26px;border-radius:3px;border:1px solid #7b8a81;background:linear-gradient(135deg,#f5f4ee 0 100%)}#rc i.bw{background:linear-gradient(to bottom right,#111 49.5%,#fff 50.5%)}#rc i.pen{background:var(--sig)}#rc i.give{background:#3f86ff}#rc.pen{background:#5c1a08}#rc.pen span{color:#f3d6ca}
+/* Blick durch das Visier */
+#visor{position:absolute;inset:0;display:none;box-shadow:inset 0 0 70px 6px rgba(0,0,0,.42);background:linear-gradient(rgba(6,8,9,.5),rgba(6,8,9,0) 7%)}.ckp #visor{display:block}
+#drops{position:absolute;inset:0;width:100%;height:100%}#drops[hidden]{display:none}
+#wx{right:calc(12px + var(--sar));top:calc(318px + var(--sat));width:172px;padding:7px 10px;display:flex;gap:9px;align-items:center}#wx[hidden]{display:none}#wx svg{width:32px;height:32px;flex:none}#wx b{display:block;font:700 16px/1.1 "Saira Condensed","Arial Narrow",sans-serif}#wx span{display:block;font:500 13px/1.2 "Saira Condensed","Arial Narrow",sans-serif;color:var(--mute)}
+.flat #wx{right:auto;left:calc(12px + var(--sal));top:calc(232px + var(--sat));width:140px;padding:5px 8px;gap:7px}.flat #wx{width:max-content;min-width:140px;max-width:168px}.flat #wx svg{width:24px;height:24px}.flat #wx b{font-size:13px;white-space:nowrap}.flat #wx span{font-size:11.5px;white-space:nowrap}
+#o-ty button,#o-wx button{font-size:13px;padding:4px 0}
+#wxdyn{display:flex;gap:10px;align-items:center;background:var(--ink2);border-radius:8px;padding:8px 10px}#wxdyn[hidden],#o-wx[hidden]{display:none}#wxdyn svg{width:30px;height:30px;flex:none}#wxdyn b{display:block;font-size:15px;font-weight:600;line-height:1.25}#wxdyn span{font-size:14px;color:var(--mute)}
+#boxp[hidden]{display:none}#boxp button.tip span::after{content:" ●";color:#54d17a}#rc i.wx{background:#7fd4ff}
+#drs{display:grid;place-items:center;min-width:58px;border-radius:9px;background:rgba(12,24,19,.6);color:#8fa197;font:700 16px "Saira Condensed",sans-serif;pointer-events:none}#drs.on{background:#54d17a;color:#0b2114}
+.flat .seg button{font-size:14px;padding:4px 1px}
+#pad{top:0;height:100%}
+/* Kompakte Tempoanzeige am unteren Rand, damit das Auto in der Außensicht frei bleibt */
+#dash{width:236px;bottom:calc(6px + var(--sab));padding:6px 11px 7px}#rpm{height:6px;margin-bottom:3px}#spd{font-size:28px}#gear{font-size:32px}#dash .m{grid-template-columns:1fr 34px 1fr}#ty{font-size:13px;line-height:1.15}#bat{height:4px;margin-top:4px}
+.touch #dash{width:184px;bottom:calc(3px + var(--sab));padding:4px 9px 5px}.touch #rpm{height:4px;margin-bottom:1px}.touch #spd{font-size:22px}.touch #gear{font-size:25px}.touch #ty{font-size:11px;line-height:1.1}.touch #dash .m{grid-template-columns:1fr 24px 1fr}.touch #bat{height:3px;margin-top:2px}
+.ckp #dash{display:none}.ckp #btn2 .b,.ckp #btns .b{background:rgba(12,24,19,.72)}.ckp #btns .b.on{background:var(--chalk)}.ckp #btns .b.hot{background:var(--sig)}
+/* Hinweise: nie in der Bildmitte, sondern rechts unter den Zeiten. Es ist immer nur einer zu sehen. */
+#hud #msg,#hud #rc,#hud #pitst{left:auto;right:calc(12px + var(--sar));top:var(--my,392px);transform:none;max-width:262px;padding:6px 11px;gap:8px;border-radius:9px}
+#hud #msg{font-size:16px;text-align:right;width:max-content}
+#hud #rc b,#hud #pitst b{font-size:15px;white-space:nowrap}#hud #pitst b.big{font-size:21px}#hud #rc span,#hud #pitst span{font-size:12px;white-space:nowrap;display:block}#hud #rc i{width:24px;height:18px;flex:none}#hud #pitst .ty{width:28px;height:28px;border-width:4px;font-size:12px;flex:none}
+#hud.flat #msg,.flat #hud #msg,.flat #hud #rc,.flat #hud #pitst{right:auto;left:calc(12px + var(--sal));top:var(--my,290px);max-height:42px;padding:4px 9px;text-align:left}
+#b-fs{min-width:46px;padding:4px 6px}
+#hud:has(#rc:not([hidden])) #pitst{display:none}
+.flat.ckp #hud #lamps{top:54px}
+</style>
+<div id="hud" hidden>
+  <div id="visor"></div><canvas id="drops" width="480" height="240" hidden></canvas>
+  <div id="tower" class="bx num"></div>
+  <div id="times" class="bx num"><b id="lt">0:00.000</b><div id="secs"><i></i><i></i><i></i></div><p><span id="dl">Abstand</span><span id="dv">–</span></p><p><span>Letzte</span><span id="ll">–</span></p><p><span>Beste</span><span id="bl">–</span></p></div>
+  <canvas id="map" width="344" height="256"></canvas>
+  <div id="cn"></div>
+  <div id="wx" class="bx" hidden></div>
+  <div id="lamps" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="msg" role="status"></div>
+  <div id="dash" class="bx num"><div id="rpm"></div><div class="m"><div id="spd">0</div><div id="gear">N</div><div id="ty"></div></div><div id="bat"><i></i></div></div>
+  <div id="pad" aria-label="Lenken: Daumen aufsetzen und seitlich ziehen"></div><button id="brk">Bremse</button><button id="gas">Gas</button>
+  <div id="btns"><span id="drs">DRS</span><button class="b" id="b-box">Box</button><div id="boxp" hidden role="group" aria-label="Reifen für den Boxenstopp"></div></div>
+  <div id="pitst" class="num" hidden></div>
+  <div id="rc" class="num" role="status" hidden></div>
+  <div id="btn2"><button class="b" id="b-rew">Zurück</button><button class="b" id="b-cam">Kamera</button><button class="b" id="b-pau">Pause</button><button class="b fsb" id="b-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></div>
+</div>
+<div id="over" hidden></div>
+<div id="load"><h1>Scheitelpunkt GP</h1><p id="lp">Strecke wird aufgebaut …</p></div>
+
+</div>
+<script>const TRACKS=[];function registerTrack(t){TRACKS.push(t)}</script>
+<!-- Strecken: für jede weitere Strecke eine Zeile ergänzen -->
+<script src="tracks/spielberg.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="engine.js"></script>
+<script src="crew.js"></script>
+<script src="weather.js"></script>
+<script src="hands.js"></script>
+<script src="cockpit.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+<script>
+// Als App gestartet: Vollbildknöpfe ausblenden. Offline-Kopie: zuerst das Netz, damit neue Versionen sofort ankommen
+if (navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches && !document.fullscreenElement) for (const i of ['m-fs', 'b-fs']) document.getElementById(i).hidden = true;
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
+</body></html>
