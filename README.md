@@ -15,7 +15,7 @@ Die Seite im Browser öffnen. Am iPhone in Safari „Teilen“ und „Zum Home-B
 | `engine.js` | Strecke, Welt, Autos, Oberflächen |
 | `cockpit.js`, `hands.js` | Cockpitansicht und Handschuhe |
 | `crew.js` | Boxencrew |
-| `sound.js` | berechneter Motorklang |
+| `sound.js`, `v8klang.js` | Motorklang, Klangdaten des V8 |
 | `weather.js` | Wetterverlauf |
 | `tracks/` | eine Datei je Strecke |
 
