@@ -99,6 +99,8 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   }
   return {
     scene: S, cam, W, cv,
+    // Unterkante des Rückspiegels am Bildschirm, darunter stehen die Mitteilungen
+    mirY(h) { a.set(0, .0865 - .0315 * .78, -.5).project(cam); return (1 - a.y) / 2 * h; },
     // Anzeige perspektivisch genau auf den Bildschirm im Lenkrad legen
     fit(w, h) {
       const q = [[-.079, .042], [.079, .042], [.079, -.042], [-.079, -.042]].map(([px, py]) => { a.set(px, py + .0005, .0137).applyMatrix4(W.matrixWorld).project(cam); return [(a.x + 1) / 2 * w, (1 - a.y) / 2 * h]; }), [p0, p1, p2, p3] = q;

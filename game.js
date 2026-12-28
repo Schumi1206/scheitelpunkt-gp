@@ -438,7 +438,11 @@ function hud(dt) {
     $('tower').innerHTML = `<h2>P${me + 1} &nbsp; Runde ${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}</h2>` + ord.slice(from, from + max).map((c, i) => `<div class="${c === p ? 'me' : ''}"><span>${from + i + 1}</span><i style="background:${c.sw}"></i><span>${esc(c.code)}</span><em>${c.pit ? 'Box' : c === L ? 'Führt' : c.fin != null && L.fin != null ? '+' + (c.fin - L.fin).toFixed(1) : '+' + ((L.dist - c.dist) / 58).toFixed(1)}</em><u style="border-color:${TYC[c.ty]}"></u></div>`).join('');
   }
   if (G.race || G.w.rain > .1) { const q = `${WX.icon(G.cls)}<div><b>${WX.names[G.cls]}</b><span>Strecke ${WX.track(WX.line(G.w))}</span>${dyn() ? `<span>${WX.forecast(G.wxa, G.t, lapSec())}</span>` : ''}</div>`; if (hud.w !== q) $('wx').innerHTML = hud.w = q; } $('wx').hidden = !G.race && G.w.rain <= .1;
-  { const e = $('wx').hidden || $('wx').parentNode !== $('hud') ? $('map') : $('wx'), y = Math.min(e.offsetTop + e.offsetHeight + 6, SH - 48); if (hud.y !== y) { hud.y = y; $('hud').style.setProperty('--my', y + 'px'); } }
+  { let y; if (SW < SH) { const e = $('wx').hidden || $('wx').parentNode !== $('hud') ? $('map') : $('wx'); y = e.offsetTop + e.offsetHeight + 6; }
+    else if (camMode === 3) y = ck.mirY(SH) + 5; // unter dem Rückspiegel
+    else { const b = $('btn2'); y = b.offsetTop < SH / 3 ? b.offsetTop + b.offsetHeight + 8 : 14; }
+    const l = $('lamps'); if (SW >= SH && !l.hidden) y = Math.max(y, l.offsetTop + l.offsetHeight + 6);
+    y = Math.round(Math.min(y, SH - 48)); if (!(Math.abs((hud.y ?? -99) - y) < 3)) { hud.y = y; $('hud').style.setProperty('--my', y + 'px'); } }
   const cf = p.s / T.L, cn = T.d.corners.find(([f]) => cf > f - .035 && cf < f + .02); set('cn', cn ? cn[1] : '');
   const x = $('map').getContext('2d'); x.clearRect(0, 0, 344, 256); x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,24,19,.85)'; x.lineWidth = 13; x.stroke(T.path); x.strokeStyle = '#f5f4ee'; x.lineWidth = 5; x.stroke(T.path); x.strokeStyle = '#7fd4ff'; x.lineWidth = 2.5; x.stroke(T.pitPath); for (const c of [...G.cars].reverse()) if (c !== p) dot(x, c, c.col, 7); dot(x, p, '#ffd21f', 10);
 }
