@@ -183,6 +183,24 @@ const rgMat = (m, def) => { if (def) m.defines = { ...m.defines, [def]: '' }; m.
 /* ---------- Asphalt: Körner, Flicken und Nässe mit eigenem Glanz; Pfützen bilden sich zuerst in den Senken ---------- */
 const uWet = { value: 0 }, wetPatch = s => { s.uniforms.uWet = uWet; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{ float pd = .5 * texelRoughness.b + .5 * texture2D( roughnessMap, vRoughnessMapUv * .173 ).b, q = smoothstep( pd * .8 - .02, pd * .8 + .22, uWet ); roughnessFactor = mix( roughnessFactor, .07 + .2 * texelRoughness.g * ( 1. - .5 * uWet ), q ); diffuseColor.rgb *= 1. - .16 * q; }').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= texelRoughness.r;'); };
 
+/* Rennspuren im Asphalt: vLn = [Abstand zur Ideallinie in m, Meter entlang der Strecke, Bremsen, Kurvenlast], vGr = Startaufstellung.
+   Alles im Material des Asphalts, ohne zusätzliche Schicht. */
+const roadPatch = s => {
+  wetPatch(s);
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ln; attribute float gr; varying vec4 vLn; varying float vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLn = ln; vGr = gr;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLn; varying float vGr; float rub = 0.;').replace('#include <map_fragment>', `#include <map_fragment>
+{
+  float d = vLn.x, ad = abs( d ), wh = exp( - ( ad - .82 ) * ( ad - .82 ) * 6.5 ), la = abs( abs( vMapUv.x * 8. ) - 2.8 );
+  vec2 q = texture2D( roughnessMap, vec2( d * .19, vLn.y * .0045 ) ).gb; float n1 = q.y, n2 = texture2D( roughnessMap, vec2( d * .62 + .37, vLn.y * .013 ) ).b; // lange Schlieren in Fahrtrichtung
+  float base = ( .4 + .3 * max( vLn.z, vLn.w ) ) * ( exp( - d * d * .3 ) * .75 + wh * .6 ) * ( .55 + .75 * n1 );
+  float mark = vLn.z * smoothstep( .5, .78, n2 * .6 + n1 * .45 ) * exp( - max( 0., ad - 1.1 ) * max( 0., ad - 1.1 ) * 1.6 ) * .5; // blockierte Räder vor den Kurven
+  float grid = vGr * exp( - ( la - .8 ) * ( la - .8 ) * 22. ) * ( .3 + .6 * n2 ) * .62; // durchdrehende Räder am Start
+  rub = clamp( base + mark + grid, 0., .85 );
+  float off = smoothstep( 2.2, 3.4, ad ), near = 1. - smoothstep( 8., 34., vViewPosition.z ), mb = off * ( 1. - smoothstep( 4.4, 6.2, ad ) ) * vLn.w;
+  float speck = mb * near > .01 ? smoothstep( .74, .86, texture2D( roughnessMap, vMapUv * 7.3 ).b ) * mb * near : 0.;
+  diffuseColor.rgb *= ( 1. - .72 * rub ) * ( 1. + .1 * off * ( 1. - uWet ) ) * ( 1. - .1 * mb ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .012 ), .75 * speck ); // Reifenabrieb neben der Linie
+}`).replace('#include <normal_fragment_begin>', 'roughnessFactor -= .2 * rub * ( 1. - uWet );\n#include <normal_fragment_begin>');
+};
 /* ---------- Geometrie-Helfer ---------- */
 class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.r = []; }
@@ -281,7 +299,7 @@ let _surf; function surfaces() {
   if (_surf) return _surf; const n = 512, lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
   // Asphalt: Splittkörnung, dazu feine Risse und Flicken
   const a1 = tileNoise(n, 256, 3), a2 = tileNoise(n, 128, 5), a3 = tileNoise(n, 9, 8), cr = new Float32Array(n * n), r = rng(21); for (let q = 0; q < 7; q++) { let x = r() * n, y = r() * n, a = r() * 6.3; for (let i = 0; i < 230; i++) { a += (r() - .5) * .75; x += Math.cos(a); y += Math.sin(a); cr[mod(Math.round(y), n) * n + mod(Math.round(x), n)] = 1; } }
-  const A = a1.map((v, k) => v * .55 + a2[k] * .45 - cr[k] * .9), as = relief(n, A, 1.15, (h, k) => { const v = 88 + (a1[k] * .55 + a2[k] * .45) * 26 + (a3[k] - .5) * 13 - cr[k] * 26; return [v * 1.03, v, v * .955]; }, k => [clamp(.98 - a1[k] * .2 - smooth(.55, .85, a3[k]) * .06 - cr[k] * .35, 0, 1), clamp(a3[k] * .75 + a2[k] * .25, 0, 1), clamp(.62 + a1[k] * .4 + a2[k] * .2 - cr[k] * .5, 0, 1)]);
+  const A = a1.map((v, k) => v * .55 + a2[k] * .45 - cr[k] * .9), as = relief(n, A, 1.15, (h, k) => { const v = 88 + (a1[k] * .55 + a2[k] * .45) * 26 + (a3[k] - .5) * 13 - cr[k] * 13; return [v * 1.03, v, v * .955]; }, k => [clamp(.98 - a1[k] * .2 - smooth(.55, .85, a3[k]) * .06 - cr[k] * .35, 0, 1), clamp(a3[k] * .75 + a2[k] * .25, 0, 1), clamp(.62 + a1[k] * .4 + a2[k] * .2 - cr[k] * .5, 0, 1)]);
   // Wiese: Büschel
   const g1 = tileNoise(n, 170, 11), g2 = tileNoise(n, 46, 13), g3 = tileNoise(n, 8, 17), gr = relief(n, g1.map((v, k) => v * .6 + g2[k] * 1.1), 2.6, (h, k) => { const c = lerp3([72, 98, 38], [132, 156, 76], clamp(g1[k] * .5 + g2[k] * .6 - .05, 0, 1)), m = .9 + g3[k] * .2; return c.map(v => v * m); }, k => [clamp(1.02 - g1[k] * .2 - g2[k] * .16, 0, 1), 0, clamp(.45 + g1[k] * .4 + g2[k] * .5, 0, 1)]);
   // Kies: Steine und Harkspuren
@@ -321,9 +339,14 @@ function buildWorld(T, wet, low) {
   strip([[k(hw + 3), k(0)], [i => Math.max(hw + 3.1, T.bR[i] - 1), k(0)]], gravM(), { flatUp: 1, off: 1, on: i => T.bR[i] > hw + 12 && !(PS > 0 && pitz(i)) });
   strip([[i => -Math.max(hw + 3.1, T.bL[i] - 1), k(0)], [k(-hw - 3), k(0)]], gravM(), { flatUp: 1, off: 1, on: i => T.bL[i] > hw + 12 && !(PS < 0 && pitz(i)) });
   // Asphalt, Gummispur, Linien
-  const as = M({ map: asT, roughness: .9, normalMap: SF.as.nm, normalScale: V2(.75), roughnessMap: SF.as.rm }); as.onBeforeCompile = wetPatch; T.mats = { as };
-  strip([[k(-hw), k(.02)], [k(0), k(.02)], [k(hw), k(.02)]], as, { flatUp: 1, off: 2, k: 'road', n: 'Strecke' });
-  strip([[i => T.line[i] - 1.7, k(.03)], [i => T.line[i] + 1.7, k(.03)]], new THREE.MeshBasicMaterial({ transparent: true, opacity: .3, depthWrite: false, map: tex(64, 4, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.3, '#000'); g.addColorStop(.7, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }) }), { off: 3, u: [0, 1], ns: 1 });
+  const as = M({ map: asT, roughness: .9, normalMap: SF.as.nm, normalScale: V2(.75), roughnessMap: SF.as.rm }); as.onBeforeCompile = roadPatch; T.mats = { as };
+{
+    const g = strip([[k(-hw), k(.02)], [k(0), k(.02)], [k(hw), k(.02)]], as, { flatUp: 1, off: 2, k: 'road', n: 'Strecke' }).geometry, pv = T.profile(1).v, br = new Float32Array(N), lo = new Float32Array(N), ln = [], gr = [];
+    for (let i = 0; i < N; i++) { const a = pv[i], b = pv[T.I(i + 1)]; br[i] = smooth(9, 26, (a * a - b * b) / (2 * T.ds)); lo[i] = smooth(8, 26, a * a * Math.abs(T.lineK[i])); }
+    T.blur(br, 5); T.blur(lo, 5);
+    for (let i = 0; i <= N; i++) { const j = i % N, r = T.rel(j * T.ds), st = smooth(-13 - 22 * 8 - 8, -13 - 21 * 8, r) * (1 - smooth(-6, 22, r)); for (const l of [-hw, 0, hw]) { ln.push(l - T.line[j], i * T.ds, br[j], lo[j]); gr.push(st); } }
+    g.setAttribute('ln', new THREE.Float32BufferAttribute(ln, 4)); g.setAttribute('gr', new THREE.Float32BufferAttribute(gr, 1));
+  }
   // Abtrocknende Ideallinie, nur bei nasser Strecke sichtbar
   T.mats.dry = new THREE.MeshStandardMaterial({ color: '#8d8a86', roughness: .95, transparent: true, opacity: 0, depthWrite: false, map: tex(64, 4, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(110,108,105,0)'); g.addColorStop(.28, 'rgb(110,108,105)'); g.addColorStop(.72, 'rgb(110,108,105)'); g.addColorStop(1, 'rgba(110,108,105,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }) });
   T.mats.dryMesh = strip([[i => T.line[i] - 2.3, k(.032)], [i => T.line[i] + 2.3, k(.032)]], T.mats.dry, { off: 3.4, u: [0, 1], flatUp: 1 }); T.mats.dryMesh.visible = false;
