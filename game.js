@@ -39,10 +39,10 @@ const dyn = () => O.mode === 'race' && O.laps > 5;
 const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 
 /* ---------- Einstellungen ---------- */
-const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22 }, store.get('opt', {}));
+const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1 }, store.get('opt', {}));
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('aids', 0)) { Object.assign(O, { as: 0, ab: 0, tc: 0, ln: 0, ag: 0 }); store.set('opt', O); store.set('aids', 1); } // einmalig: alle Fahrhilfen aus, danach gilt die eigene Wahl
 O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = { 120: 125, 85: 90, 55: 62 }[O.ls] || O.ls; if (O.cam !== 0) O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
-const SEG = { cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Regen']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
+const SEG = { fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Regen']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
 
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
@@ -130,7 +130,7 @@ function start() {
   Object.assign(G, { on: true, paused: false, done: false, race, laps: race ? O.laps : 999, t: 0, state: race ? 'lights' : 'go', lt: 0, lit: 0, hold: .6 + Math.random() * 2, snaps: [], snapT: 0, rews: 3, rec: [], recT: 0, trace: [], sessBest: null, wearF: race ? clamp(9 / O.laps, .55, 1.5) : .3, ex: 0, give: null, launch: 0, thrT: 0 });
   if (!race) loadGhost(); inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('b-box').hidden = !race; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  camMode = O.cam; camUI(); mapPath(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  camMode = O.cam; camUI(); mapPath(); fpsReset(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l', heavy: 'w' }[O.wx]}`;
 /* Wetter für Menü und Rennen festlegen */
@@ -409,10 +409,10 @@ const order = () => [...G.cars].sort((a, b) => a.fin != null && b.fin != null ? 
 function finish() { msg('Zielflagge', 2500); G.endT = 3.2; }
 function results() {
   G.done = G.paused = true; snd.quiet(); const p = G.me, est = c => (c.fin ?? G.t + (G.laps * T.L - c.dist) / (T.L / (T.prof.time / PACE[O.ai]))) + c.pen, R = G.cars.map(c => ({ c, t: est(c), dq: needs2(c) })).sort((a, b) => a.dq - b.dq || a.t - b.t), pos = R.findIndex(r => r.c === p) + 1, fl = Math.min(...G.cars.map(c => c.best ?? 1e9));
-  over(`<h2>${R[pos - 1].dq ? 'Disqualifiziert' : pos === 1 ? 'Sieg!' : `Platz ${pos}`}</h2><p>${T.d.name}, ${G.laps} Runden${p.pen ? `, inklusive ${p.pen} s Strafe` : ''}. ${R[pos - 1].dq ? 'Du hast keine zweite Trockenmischung verwendet.' : `Du holst ${PTS[pos - 1] || 0} Punkte.`}</p><table class="num"><tr><th></th><th>Fahrer</th><th>Zeit</th><th>Beste Runde</th><th>Pkt.</th></tr>${R.map((r, i) => `<tr class="${r.c === p ? 'me' : ''}"><td>${r.dq ? 'DSQ' : i + 1}</td><td>${esc(r.c.name)}<small class="tmn">${esc(r.c.team)}</small></td><td>${i ? '+' + (r.t - R[0].t).toFixed(1) : fmt(r.t)}</td><td>${fmt(r.c.best)}${r.c.best === fl ? ' ★' : ''}</td><td>${r.dq ? 0 : PTS[i] || 0}</td></tr>`).join('')}</table>`, [['Nochmal fahren', start], ['Zum Menü', menu]]);
+  over(`<h2>${R[pos - 1].dq ? 'Disqualifiziert' : pos === 1 ? 'Sieg!' : `Platz ${pos}`}</h2><p>${T.d.name}, ${G.laps} Runden${p.pen ? `, inklusive ${p.pen} s Strafe` : ''}. ${R[pos - 1].dq ? 'Du hast keine zweite Trockenmischung verwendet.' : `Du holst ${PTS[pos - 1] || 0} Punkte.`}</p>${fpsSum()}<table class="num"><tr><th></th><th>Fahrer</th><th>Zeit</th><th>Beste Runde</th><th>Pkt.</th></tr>${R.map((r, i) => `<tr class="${r.c === p ? 'me' : ''}"><td>${r.dq ? 'DSQ' : i + 1}</td><td>${esc(r.c.name)}<small class="tmn">${esc(r.c.team)}</small></td><td>${i ? '+' + (r.t - R[0].t).toFixed(1) : fmt(r.t)}</td><td>${fmt(r.c.best)}${r.c.best === fl ? ' ★' : ''}</td><td>${r.dq ? 0 : PTS[i] || 0}</td></tr>`).join('')}</table>`, [['Nochmal fahren', start], ['Zum Menü', menu]]);
 }
 function over(h, acts) { const o = $('over'); o.innerHTML = `<div class="p">${h}<div class="acts">${acts.map((a, i) => `<button data-i="${i}">${a[0]}</button>`).join('')}</div></div>`; o.hidden = false; o.querySelectorAll('button').forEach(b => b.onclick = acts[b.dataset.i][1]); o.scrollTop = 0; o.querySelector('button').focus({ preventScroll: true }); }
-function pause() { if (!G.on || G.done) return; G.paused = true; snd.quiet(); over(`<h2>Pause</h2><p>${T.d.name}</p>`, [['Weiterfahren', resume], ['Neu starten', start], ['Zum Menü', menu]]); }
+function pause() { if (!G.on || G.done) return; G.paused = true; snd.quiet(); over(`<h2>Pause</h2><p>${T.d.name}</p>${fpsSum()}`, [['Weiterfahren', resume], ['Neu starten', start], ['Zum Menü', menu]]); }
 function resume() { G.paused = false; snd.start(); $('over').hidden = true; for (const k in key) key[k] = 0; document.activeElement?.blur(); }
 
 /* ---------- Anzeige ---------- */
@@ -503,10 +503,21 @@ function viewMenu(dt) {
   menuA += dt * .06; const c = G.cars[0], a = T.at(c.s, c.lat), port = SW < SH, d = port ? 9.5 : 8; cam.position.set(a.x + Math.cos(menuA) * d, a.y + 1.75, a.z + Math.sin(menuA) * d); V.set(a.x, a.y + .9, a.z); cam.lookAt(V); cam.fov = port ? 58 : 46; const w = SW, h = SH; crewView(dt); if (port) cam.setViewOffset(w, h, 0, h * .32, w, h); else cam.setViewOffset(w, h, -Math.min(460, w * .58) / 2, 0, w, h); cam.updateProjectionMatrix(); sky.position.copy(cam.position); sunAt(a.x, a.y, a.z); T.guide.visible = boxMark.visible = false; rain.position.set(a.x, a.y, a.z); pose(c, dt);
 }
 let last = 0, acc = 0, slow = 0, frames = 0;
+// Bildrate: laufende Anzeige und Zusammenfassung fürs ganze Rennen
+const FP = { n: 0, t: 0, w: 0, c: 0, skip: 0, h: new Uint32Array(500), all: 0, ms: 0 };
+function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all: 0, ms: 0 }); FP.h.fill(0); $('fps').hidden = !O.fps; $('fps').textContent = 'Bildrate wird gemessen'; }
+function fpsAdd(ms, cpu) {
+  if (!G.on || !O.fps) return; if (ms > 490 || FP.skip > 0) { FP.skip--; return; } // Start und Unterbrechungen zählen nicht
+  FP.n++; FP.t += ms; FP.w = Math.max(FP.w, ms); FP.c += cpu; FP.h[Math.min(499, ms | 0)]++; FP.all++; FP.ms += ms;
+  if (FP.t >= 1000) { $('fps').textContent = `${Math.round(FP.n * 1000 / FP.t)} FPS, tief ${Math.round(1000 / FP.w)}, ${(FP.c / FP.n).toFixed(1).replace('.', ',')} ms, Schärfe ${sharp()} %${shOff ? ', ohne Schatten' : ''}`; FP.n = FP.t = FP.w = FP.c = 0; }
+}
+const sharp = () => Math.round(ratio / Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35) * 100);
+// Durchschnitt und die langsamsten 1 % der Bilder
+function fpsSum() { if (!O.fps || FP.all < 120) return ''; let k = Math.ceil(FP.all / 100), i = 499; while (i > 0 && (k -= FP.h[i]) > 0) i--; return `<p class="fpss">Bildrate: im Schnitt ${Math.round(FP.all * 1000 / FP.ms)} FPS, in den schwächsten Momenten ${Math.round(1000 / (i + .5))} FPS, Schärfe ${sharp()} %${shOff ? ', ohne Schatten' : ''}</p>`; }
 function frame(now) {
-  if (!window.__stop) requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
+  if (!window.__stop) requestAnimationFrame(frame); const raw = now - last; let dt = Math.min(.1, raw / 1000 || .016); last = now; const c0 = performance.now();
   if (G.on && !G.paused) tick(dt); else if (!G.on && T && G.cars[0]) viewMenu(dt); else return;
-  paintFrame(dt);
+  paintFrame(dt); fpsAdd(raw, performance.now() - c0);
   // Auflösung senken, wenn das Gerät nicht nachkommt
   frames++; slow += dt; if (slow > 2) { if (frames / slow < 42 && G.on) { if (ratio > .7) { ratio *= .82; rd.setPixelRatio(ratio); } else if (!O.gfx && !shOff) { shOff = true; sun.castShadow = false; } } slow = frames = 0; }
 }

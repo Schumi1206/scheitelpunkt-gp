@@ -69,7 +69,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .flat #menu .pane{gap:11px;padding-top:12px;width:min(420px,58%)}.flat #menu h1{font-size:34px}
 </style>
 <main id="menu" hidden><div class="pane">
-  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 28.12.2026, 14:34</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 28.12.2026, 14:51</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
   <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
   <div class="trk" id="trk"></div>
   <div class="seg" id="o-mode"></div>
@@ -82,6 +82,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
   <div class="row"><span>Ton</span><div class="seg" id="o-snd"></div></div>
   <p id="sinfo" hidden></p>
   <div class="row"><span>Kamera</span><div class="seg" id="o-cam"></div></div>
+  <div class="row"><span>Bildrate</span><div class="seg" id="o-fps"></div></div>
   <details><summary>Teams, Fahrer und Farben</summary>
     <p>Je Team: Teamname, Fahrer 1, Fahrer 2. Die drei Farbfelder sind Grundfarbe und zwei Akzente. Leere Felder behalten den Namen des Spiels. Gespeichert wird nur auf diesem Gerät.</p>
     <textarea id="nm-t" rows="4" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Namensliste einfügen" placeholder="Ganze Liste hier einfügen, ein Name je Zeile"></textarea>
@@ -124,6 +125,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 #dash .m{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center}
 #spd{font:700 42px/1 "Saira Condensed",sans-serif}#spd small{font-size:15px;font-weight:500;color:var(--mute);margin-left:4px}
 #gear{font:800 50px/1 "Saira Condensed",sans-serif;text-align:center}
+#fps{position:absolute;left:calc(12px + var(--sal));bottom:calc(3px + var(--sab));font:600 13px/1.25 "Saira Condensed","Arial Narrow",sans-serif;color:#f5f4ee;background:rgba(12,24,19,.72);padding:1px 7px;border-radius:5px;white-space:nowrap}#fps[hidden]{display:none}#over .fpss{font-size:15px}
 #ckd{position:absolute;inset:0;overflow:hidden;pointer-events:none}#ckd[hidden]{display:none}#ckd canvas{position:absolute;left:0;top:0;width:320px;height:170px;transform-origin:0 0}
 #ty{font:600 15px/1.35 "Saira Condensed",sans-serif;text-align:right}#ty span{display:block;white-space:nowrap}
 #bat{height:7px;background:#34463d;border-radius:3px;margin-top:7px;overflow:hidden}#bat i{display:block;height:100%;background:#ffd21f;transform-origin:0 0}
@@ -196,6 +198,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
   <div id="times" class="bx num"><b id="lt">0:00.000</b><div id="secs"><i></i><i></i><i></i></div><p><span id="dl">Abstand</span><span id="dv">–</span></p><p><span>Letzte</span><span id="ll">–</span></p><p><span>Beste</span><span id="bl">–</span></p></div>
   <canvas id="map" width="344" height="256"></canvas>
   <div id="cn"></div>
+  <div id="fps" class="num" hidden></div>
   <div id="wx" class="bx" hidden></div>
   <div id="lamps" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg" role="status"></div>
