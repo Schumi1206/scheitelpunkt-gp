@@ -232,37 +232,113 @@ function loft(S, seg = 14, pw = .62) {
 const PITB = 16; // Abstand der Standplätze, einer je Team
 const WHEELS = [[1.78, -.8, .34], [1.78, .8, .34], [-1.62, -.78, .42], [-1.62, .78, .42]];
 // Eigene Lackaufteilung für alle Teams: c1 Grundfarbe, c2 und c3 Akzente
-function buildCar(c1, c2, helmet, ghost, c3 = c2) {
-  const K = '#15171a', g = new Geo(), up = new Geo(); // up: Helm und Bügel, in der Cockpitsicht ausgeblendet
-  g.add(loft([[2.95, .24, 0, .2, .09], [2.5, .3, 0, .27, .18], [1.75, .4, 0, .36, .28], [.95, .46, 0, .52, .4], [.35, .48, 0, .7, .46], [-.3, .5, 0, .74, .5], [-.9, .46, 0, .6, .46]]), c1);
-  g.add(loft([[-.28, .8, 0, .3, .42], [-.6, .77, 0, .32, .5], [-1.2, .64, 0, .26, .5], [-1.9, .5, 0, .14, .28], [-2.25, .42, 0, .08, .12]]), c1);
-  g.add(loft([[-.262, .88, 0, .2, .18], [-.35, .88, 0, .2, .18]]), '#050505');
-  g.add(loft([[2.965, .24, 0, .208, .098], [2.72, .272, 0, .243, .144]]), c3); g.add(loft([[-.3, 1.0, 0, .1, .05], [-.6, 1.012, 0, .1, .05], [-1.2, .882, 0, .08, .04], [-1.9, .63, 0, .05, .03]], 10, .7), c2);
+/* Bausteine: weiche Körper, Flügelprofile, Streben, Platten */
+function sloft(S, sub = 4, seg = 18, pw = .62) { // Querschnitte weich verbinden
+  const R = [], n = S.length; for (let i = 0; i < n - 1; i++) { const a = S[Math.max(0, i - 1)], b = S[i], c = S[i + 1], d = S[Math.min(n - 1, i + 2)]; for (let k = 0; k < sub; k++) { const t = k / sub; R.push(b.map((_, q) => q ? .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3) : mix(b[0], c[0], t))); } }
+  R.push(S[n - 1]); return loft(R, seg, pw);
+}
+function foil(St, th = .1, cam = .06) { // Stationen [z, x vorne, y, Tiefe, Anstellung], Wölbung nach unten für Abtrieb
+  const U = [0, .06, .2, .45, .75, 1], P = [...U.map(u => [u, 1]), ...U.slice(1, -1).reverse().map(u => [u, -1])], m = P.length, p = [], ix = [], t = u => th * 5 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1015 * u ** 4) + .004;
+  St.forEach(([z, x, y, c, a]) => P.forEach(([u, s]) => { const h = (s * t(u) - cam * 4 * u * (1 - u)) * c, w = u * c; p.push(x - w * Math.cos(a) + h * Math.sin(a), y + w * Math.sin(a) + h * Math.cos(a), z); }));
+  for (let j = 0; j < St.length - 1; j++) for (let i = 0; i < m; i++) { const a = j * m + i, b = j * m + (i + 1) % m, c = a + m, d = b + m; ix.push(a, b, c, b, d, c); }
+  for (const j of [0, St.length - 1]) for (let i = 1; i < m - 1; i++) { const a = j * m; j ? ix.push(a, a + i, a + i + 1) : ix.push(a, a + i + 1, a + i); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+const span = (z, f, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const q = -z + 2 * z * i / n; return [q, ...f(Math.abs(q) / z)]; });
+function rod(a, b, w, h) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length(), y = d.normalize(), x = new THREE.Vector3(1, 0, 0).addScaledVector(y, -y.x).normalize(), z = new THREE.Vector3().crossVectors(x, y); return new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).applyMatrix4(new THREE.Matrix4().makeBasis(x.multiplyScalar(w), y.multiplyScalar(l), z.multiplyScalar(h)).setPosition(A.add(B).multiplyScalar(.5))); }
+function plate(P, d, bev) { const s = new THREE.Shape(P.map(q => new THREE.Vector2(...q))), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: !!bev, bevelSize: bev, bevelThickness: bev, bevelSegments: 2 }); g.translate(0, 0, -d / 2); return g; }
+const pipe = (P, r, n = 24, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(q => new THREE.Vector3(...q)), false, 'centripetal'), n, r, k);
+const _car = new Map();
+/* Karosserie je Farbsatz einmal bauen: nah in voller Feinheit, fern als einfaches Modell in einem Stück */
+function carGeo(c1, c2, c3) {
+  const key = c1 + c2 + c3; if (_car.has(key)) return _car.get(key); if (_car.size > 40) _car.clear();
+  const K = '#15171a', N = '#050505', g = new Geo(), up = new Geo(), fp = new Geo(), far = new Geo(), fu = new Geo();
+  // Nase und Zelle
+  const mono = [[2.98, .235, 0, .17, .075], [2.86, .25, 0, .215, .125], [2.45, .305, 0, .28, .2], [1.85, .39, 0, .36, .29], [1.2, .455, 0, .47, .38], [.65, .475, 0, .62, .45], [.2, .485, 0, .72, .47], [-.3, .5, 0, .72, .5], [-.8, .46, 0, .58, .46]];
+  g.add(sloft(mono, 2, 16), c1); g.add(sloft([[2.99, .235, 0, .178, .083], [2.86, .25, 0, .224, .134], [2.62, .283, 0, .259, .179]], 2, 16), c3);
+  g.add(sloft([[2.62, .374, 0, .1, .02], [2.3, .44, 0, .13, .024], [1.92, .517, 0, .15, .022]], 4, 10), c2); // Streifen auf der Nase
+  // Unterschneidung und Seitenkästen
+  g.add(sloft([[.55, .22, 0, .5, .24], [.1, .22, 0, .84, .3], [-.6, .21, 0, .86, .28], [-1.2, .2, 0, .6, .24], [-1.7, .21, 0, .34, .2]], 2, 10, .5), c2);
   for (const z of [-1, 1]) {
-    g.add(loft([[.42, .43, z * .56, .5, .36], [.1, .42, z * .6, .58, .42], [-.6, .38, z * .55, .52, .38], [-1.35, .28, z * .34, .3, .22]]), c1);
-    g.add(loft([[.425, .33, z * .565, .52, .075], [.1, .3, z * .605, .6, .085], [-.6, .28, z * .555, .54, .08], [-1.36, .22, z * .345, .32, .05]], 14, .5), c2); g.box(.5, .035, .035, c3, [2.9, .405, z * .97]); g.box(.62, .1, .034, c3, [-2.3, 1.07, z * .53]);
-    g.add(loft([[.435, .45, z * .57, .4, .22], [.36, .45, z * .57, .4, .22]]), '#050505');
-    g.box(.62, .3, .03, c2, [2.88, .24, z * .97]); g.box(.62, .62, .03, c1, [-2.3, .78, z * .53]);
-    up.box(.2, .06, .13, c1, [.62, .82, z * .6]); up.box(.04, .22, .03, K, [.6, .7, z * .45], [z * .5, 0, 0]);
-    for (const [x, y] of [[1.95, .42], [1.6, .4], [1.78, .25], [-1.45, .42], [-1.8, .36]]) g.box(.05, .025, .55, K, [x, y, z * .42]);
-    up.box(.07, .07, .32, K, [-.05, .8, z * .3], [0, z * -.35, 0]);
+    const pod = [[.5, .545, z * .5, .44, .23], [.36, .53, z * .535, .55, .32], [0, .49, z * .55, .6, .38], [-.5, .43, z * .525, .54, .36], [-1, .34, z * .44, .42, .27], [-1.5, .235, z * .34, .28, .14]];
+    g.add(sloft(pod, 3, 14, .6), c1);
+    g.add(sloft([[.18, .67, z * .62, .3, .05], [-.2, .645, z * .63, .32, .055], [-.6, .585, z * .58, .28, .05], [-1.05, .455, z * .47, .2, .04]], 2, 8), c2); // Farbfeld auf der Schulter
+    g.add(loft([[.507, .55, z * .51, .37, .165], [.45, .55, z * .51, .37, .165]], 18), N); g.add(sloft([[.53, .435, z * .52, .42, .02], [.36, .425, z * .53, .5, .03]], 2, 12), K);
+    for (let i = 0; i < 6; i++) g.box(.012, .012, .2 - i * .012, K, [-.42 - i * .09, .612 - i * .021, z * (.44 - i * .013)]); // Kühlschlitze
+    // Leitbleche vor dem Unterboden
+    for (let i = 0; i < 3; i++) g.add(plate([[1.1 - i * .1, .07], [.5, .07], [.5, .13], [.75, .21], [1.0 - i * .1, .215]], .01), K, { p: [0, 0, z * (.3 + i * .13)], r: [0, z * -.08, 0] });
+    g.add(plate([[.55, .075], [-1.0, .075], [-1.0, .13], [-.2, .115], [.45, .14]], .012), K, { p: [0, 0, z * .775] });
+    // Frontflügel-Endplatte
+    g.add(plate([[3.0, .055], [2.42, .055], [2.36, .14], [2.4, .33], [2.52, .375], [2.72, .35], [2.9, .22], [3.0, .12]], .014, .004), c2, { p: [0, 0, z * .965] }); g.add(plate([[2.42, .335], [2.52, .381], [2.72, .356], [2.84, .272], [2.8, .245], [2.68, .305], [2.52, .33]], .024), c3, { p: [0, 0, z * .965] });
+    g.box(.3, .012, .08, K, [2.62, .06, z * 1.0]);
+    // Heckflügel-Endplatte mit Ausschnitt
+    g.add(plate([[-1.98, .62], [-2.0, 1.0], [-2.07, 1.1], [-2.5, 1.12], [-2.56, 1.06], [-2.56, .86], [-2.47, .8], [-2.45, .5], [-2.2, .44], [-2.06, .5]], .016, .004), c1, { p: [0, 0, z * .53] }); g.add(plate([[-2.0, 1.0], [-2.07, 1.106], [-2.5, 1.126], [-2.566, 1.066], [-2.566, .985], [-2.0, .94]], .03), c3, { p: [0, 0, z * .53] });
+    // Querlenker, Druckstrebe, Spurstange
+    const fz = z * .66, rz = z * .6; for (const [a, b, w, h] of [[[2.08, .47, z * .17], [1.8, .5, fz], .03, .009], [[1.42, .5, z * .22], [1.76, .5, fz], .03, .009], [[2.05, .27, z * .14], [1.8, .24, fz], .03, .009], [[1.4, .28, z * .2], [1.76, .24, fz], .03, .009], [[1.72, .53, z * .2], [1.8, .28, fz], .022, .012], [[2.0, .4, z * .16], [1.95, .42, fz], .02, .008],
+      [[-1.2, .46, z * .2], [-1.56, .49, rz], .03, .009], [[-1.95, .44, z * .08], [-1.66, .49, rz], .03, .009], [[-1.25, .24, z * .24], [-1.56, .23, rz], .03, .009], [[-2.0, .25, z * .1], [-1.66, .23, rz], .03, .009], [[-1.4, .52, z * .16], [-1.58, .28, rz], .022, .012], [[-1.62, .35, z * .1], [-1.62, .36, z * .68], .03, .03]]) g.add(rod(a, b, w, h), K);
+    // Bremstrommeln mit Belüftung
+    g.add(new THREE.CylinderGeometry(.2, .215, .1, 14), K, { p: [1.78, .36, z * .635], r: [Math.PI / 2, 0, 0] }).add(new THREE.CylinderGeometry(.2, .215, .1, 14), K, { p: [-1.62, .36, z * .575], r: [Math.PI / 2, 0, 0] }); g.box(.14, .17, .05, N, [1.96, .37, z * .61]);
+    // Spiegel
+    up.add(sloft([[.66, .815, z * .6, .15, .055], [.6, .815, z * .6, .2, .1], [.52, .815, z * .6, .21, .105]], 3, 12), c1); up.box(.006, .075, .17, '#33454e', [.516, .815, z * .6]); up.add(rod([.6, .775, z * .56], [.62, .66, z * .33], .03, .008), K); up.add(rod([.6, .81, z * .5], [.6, .72, z * .3], .025, .007), K);
   }
-  g.box(3.3, .05, 1.45, K, [-.5, .09, 0]); g.box(.7, .16, .9, K, [-2.1, .2, 0], [0, 0, -.25]);
-  g.box(.3, .025, 1.92, c1, [3.0, .15, 0], [0, 0, -.08]); g.box(.2, .025, 1.92, c2, [2.8, .22, 0], [0, 0, -.25]); g.box(.15, .02, 1.88, K, [2.65, .29, 0], [0, 0, -.4]);
-  g.box(.3, .03, 1.04, K, [-2.25, .9, 0], [0, 0, -.12]); g.box(.06, .55, .05, K, [-2.15, .62, 0]); g.box(.05, .06, .16, '#ff2020', [-2.46, .36, 0]);
-  up.add(new THREE.TorusGeometry(.33, .036, 7, 18, Math.PI), K, { p: [.12, .87, 0], r: [Math.PI / 2, 0, -Math.PI / 2], s: [1, 1.35, 1] });
-  up.box(.05, .3, .05, K, [.6, .76, 0], [0, 0, .5]);
-  g.box(.62, .04, .44, '#0a0b0c', [.12, .73, 0]);
-  up.add(new THREE.SphereGeometry(.155, 14, 10), helmet, { p: [.02, .87, 0] }); up.box(.05, .07, .22, '#0b0d10', [.145, .88, 0]);
-  const root = new THREE.Group();
+  // Motorabdeckung mit Lufteinlass und Finne
+  g.add(sloft([[-.2, .875, 0, .26, .27], [-.42, .85, 0, .33, .38], [-.8, .77, 0, .37, .5], [-1.25, .63, 0, .32, .46], [-1.7, .5, 0, .2, .3], [-2.15, .42, 0, .1, .16]], 3, 14, .7), c1); g.add(loft([[-.193, .905, 0, .17, .15], [-.3, .905, 0, .17, .15]], 16, .8), N);
+  g.add(plate([[-.85, .98], [-1.25, .985], [-2.05, .95], [-2.16, .86], [-2.05, .5], [-1.6, .6], [-1.2, .8]], .012, .003), c2); g.add(sloft([[-.24, 1.005, 0, .1, .03], [-.42, 1.035, 0, .13, .035], [-.8, 1.014, 0, .12, .034], [-1.2, .865, 0, .07, .03]], 3, 10), c2);
+  up.add(sloft([[-.2, 1.075, 0, .05, .03], [-.27, 1.08, 0, .2, .045], [-.38, 1.08, 0, .16, .03]], 3, 10), c3); up.box(.05, .06, .03, K, [-.28, 1.045, 0]); // Kamera über dem Einlass
+  // Cockpit: Öffnung, Polster
+  const ov = new THREE.CylinderGeometry(1, 1, .03, 28); g.add(ov, N, { p: [.16, .725, 0], s: [.4, 1, .215] }); g.add(new THREE.TorusGeometry(1, .13, 6, 22), '#1d2024', { p: [.16, .735, 0], r: [Math.PI / 2, 0, 0], s: [.4, .225, .32] }); g.add(sloft([[-.02, .8, 0, .36, .12], [-.14, .83, 0, .34, .17], [-.24, .84, 0, .28, .18]], 2, 14), '#1d2024');
+  // Unterboden, Diffusor
+  const half = [[1.16, .3], [1.0, .56], [.62, .75], [-.2, .78], [-1.02, .77], [-1.14, .56], [-1.75, .52]]; g.add(plate([...half, ...half.map(([x, z]) => [x, -z]).reverse()], .025, .006).rotateX(Math.PI / 2), K, { p: [0, .065, 0] });
+  g.add(new THREE.BoxGeometry(.88, .02, 1.0), K, { p: [-2.08, .2, 0], r: [0, 0, -.31] }); for (const z of [-.5, -.3, -.1, .1, .3, .5]) g.add(plate([[-1.7, .065], [-2.3, .13], [-2.49, .22], [-2.5, .325], [-1.7, .085]], .012), K, { p: [0, 0, z] });
+  g.add(sloft([[-1.9, .4, 0, .2, .2], [-2.3, .37, 0, .13, .14], [-2.6, .36, 0, .1, .1]], 3, 12), K); g.box(.012, .07, .075, '#ff2020', [-2.607, .36, 0]);
+  // Frontflügel: vier Elemente, außen hochgezogen
+  const fw = [[3.06, .125, .25, .1, c1], [2.86, .165, .17, .3, c1], [2.73, .215, .15, .48, c2], [2.62, .275, .13, .66, c2]]; fw.forEach(([x, y, c, a, col], i) => g.add(foil(span(.955, q => [x - .17 * q ** 1.6, y + .03 * (1 - q) * (i ? 0 : 1) - .012 * Math.sin(q * 3.1) + (i ? -.02 * (1 - q) : 0) + .012 * q * i, c * (1 - .16 * q), a - .08 * q], 8), .1, .05), col)); for (const z of [-1, 1]) for (const q of [.34, .62, .85]) g.box(.26, .05, .008, K, [2.72 - .1 * q, .2, z * q], [0, 0, -.42]);
+  // Heckflügel, Träger, untere Flügelchen
+  g.add(foil(span(.525, q => [-2.03, .86 + .035 * q * q, .35, .16], 8), .1, .08), K); for (const y of [.5, .58]) g.add(foil(span(.525, q => [-2.1 - (y - .5), y + .03 * q, .2, .35], 6), .08, .06), K); for (const z of [-.09, .09]) g.add(pipe([[-1.98, .42, z], [-1.94, .7, z], [-1.98, .93, z], [-2.12, .93, z]], .016, 12, 6), K);
+  // Halo
+  up.add(pipe([[.8, .69, 0], [.7, .83, 0], [.6, .915, 0]], .03, 8, 8), K); up.add(pipe([[-.24, .83, -.3], [-.05, .89, -.32], [.25, .925, -.27], [.5, .925, -.14], [.61, .92, 0], [.5, .925, .14], [.25, .925, .27], [-.05, .89, .32], [-.24, .83, .3]], .034, 28, 6), K); up.add(pipe([[-.03, .925, -.318], [.25, .961, -.268], [.5, .961, -.138], [.605, .956, 0], [.5, .961, .138], [.25, .961, .268], [-.03, .925, .318]], .011, 18, 4), c2);
+  up.add(new THREE.CylinderGeometry(.13, .13, .02, 16, 1, false), K, { p: [.5, .74, 0], r: [0, 0, 1.25] }); // Lenkrad
+  fp.add(foil(span(.518, () => [.02, 0, .25, 0], 4), .09, .07), c2);
+  // Fernmodell
+  far.add(loft([mono[0], mono[3], mono[5], mono[8]], 8), c1).add(loft([[2.99, .24, 0, .18, .09], [2.62, .283, 0, .26, .18]], 6), c3).add(loft([[-.2, .875, 0, .26, .27], [-.8, .77, 0, .37, .5], [-2.15, .42, 0, .1, .16]], 8), c1).box(3, .04, 1.4, K, [-.4, .07, 0]).box(.62, .02, 1.92, c1, [2.72, .15, 0], [0, 0, -.2]).box(.2, .02, 1.92, c2, [2.55, .28, 0], [0, 0, -.6]).box(.5, .02, 1.04, K, [-2.2, .9, 0], [0, 0, -.16]).box(.26, .02, 1.04, c2, [-2.38, 1.07, 0], [0, 0, -.5]).box(.8, .16, .9, K, [-2.05, .2, 0], [0, 0, -.25]).box(.02, .07, .1, '#ff2020', [-2.61, .36, 0]).box(1.4, .02, .012, c2, [-1.5, .93, 0]);
+  for (const z of [-1, 1]) far.add(loft([[.5, .5, z * .5, .44, .3], [-.3, .45, z * .54, .58, .4], [-1.5, .24, z * .34, .28, .16]], 8), c1).box(.6, .3, .02, c2, [2.68, .2, z * .965]).box(.5, .5, .02, c1, [-2.28, .82, z * .53]).box(.5, .12, .03, c3, [-2.28, 1.05, z * .53]).box(.05, .03, .9, K, [1.8, .42, z * .4]).box(.05, .03, .9, K, [-1.6, .42, z * .35]);
+  for (const [x, z, w] of WHEELS) far.add(new THREE.CylinderGeometry(.36, .36, w, 12), '#1b1b1c', { p: [x, .36, z], r: [Math.PI / 2, 0, 0] }).add(new THREE.CircleGeometry(.23, 10), '#3c4045', { p: [x, .36, z + Math.sign(z) * (w / 2 + .004)], r: [z < 0 ? Math.PI : 0, 0, 0] });
+  far.add(new THREE.TorusGeometry(.3, .035, 4, 8), K, { p: [.2, .92, 0], r: [Math.PI / 2, 0, 0], s: [1.3, 1, 1] }).add(new THREE.SphereGeometry(.15, 8, 6), c3, { p: [.02, .87, 0] });
+  const r = { body: g.done(), up, flap: fp.done(), far: far.done() }; _car.set(key, r); return r;
+}
+/* Startnummer und Teamname als Aufkleber, der Form der Karosserie angepasst; einmal berechnet, für alle Autos gleich */
+let _dec; function decalGeo(body) {
+  if (_dec) return _dec; const m = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), p = [], uv = [], ix = [];
+  const put = (o, u, v, dir, n, k, U) => { const b = p.length / 3, hit = [], H = []; for (let j = 0; j <= k; j++) for (let i = 0; i <= n; i++) { const s = i / n - .5, t = j / k - .5, q = new THREE.Vector3(...o).addScaledVector(u, s).addScaledVector(v, t); rc.set(q, dir); const h = rc.intersectObject(m)[0]; H.push(q); hit.push(h ? h.distance : null); uv.push(mix(U[0], U[2], i / n), mix(U[1], U[3], j / k)); }
+    const ok = hit.filter(h => h != null).sort((a, b) => a - b), md = ok[ok.length >> 1]; H.forEach((q, i) => { const d = hit[i] == null || Math.abs(hit[i] - md) > .16 ? md : hit[i]; q.addScaledVector(dir, d - .006); p.push(q.x, q.y, q.z); }); for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) { const a = b + j * (n + 1) + i, c = a + n + 1; ix.push(a, a + 1, c, a + 1, c + 1, c); } };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), NU = [0, .5, .5, 1], TX = [0, 0, 1, .5];
+  put([1.52, 2, 0], V(0, 0, -.25), V(-.5, .0, 0), V(0, -1, 0), 8, 6, NU);
+  for (const z of [1, -1]) { const d = V(0, 0, -z); put([-.33, .47, z * 2], V(z * .92, z * .06 * 1, 0), V(0, .2, 0), d, 12, 4, TX); put([-2.27, .72, z * 2], V(z * .34, 0, 0), V(0, .17, 0), d, 1, 1, NU); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return _dec = g;
+}
+const _dt = new Map(); function decalTex(num, name, c1, c2) {
+  const f = document.fonts?.check?.('800 40px "Saira Condensed"') ?? true, k = [num, name, c1, c2, f].join('|'); if (_dt.has(k)) return _dt.get(k); if (_dt.size > 80) { _dt.forEach(t => t.dispose()); _dt.clear(); }
+  const lum = c => { const q = new THREE.Color(c); return .3 * q.r + .59 * q.g + .11 * q.b; }, ink = lum(c1) > .22 ? '#101215' : '#ffffff', rim = lum(c1) > .22 ? '#ffffff' : '#101215';
+  const t = tex(512, 256, x => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = 'italic 800 128px "Saira Condensed","Arial Narrow",Arial,sans-serif'; x.lineWidth = 9; x.strokeStyle = rim; x.fillStyle = ink; x.strokeText(num, 124, 68); x.fillText(num, 124, 68);
+    let s = 92; do { x.font = `700 ${s}px "Saira Condensed","Arial Narrow",Arial,sans-serif`; s -= 4; } while (s > 26 && x.measureText(name).width > 490); x.fillText(name, 256, 194); });
+  _dt.set(k, t); return t;
+}
+const SHM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), LOD = 45; // ab dieser Entfernung reicht das einfache Modell
+function buildCar(c1, c2, helmet, ghost, c3 = c2, num = '', name = '') {
+  const G = carGeo(c1, c2, c3), root = new THREE.Group(), near = new THREE.Group(), K = '#15171a'; root.add(near);
   const mat = ghost ? new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: .28, depthWrite: false }) : rgMat(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .36, metalness: 0, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1 }), 'PBR_PAINT'), tyM = ghost ? mat : rgMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .8 }));
-  const body = new THREE.Mesh(g.done(), mat); body.castShadow = body.receiveShadow = !ghost; root.add(body);
-  const upper = new THREE.Mesh(up.done(), mat); upper.castShadow = upper.receiveShadow = !ghost; root.add(upper);
-  const flap = new THREE.Mesh(new Geo().box(.24, .022, 1.02, c2, [-.1, 0, 0]).done(), mat); flap.position.set(-2.3, 1.05, 0); flap.rotation.z = -.55; root.add(flap);
-  root.userData = { body, upper, flap, wheels: [], tyres: {} };
-  WHEELS.forEach(([x, z, w], i) => {
-    const piv = new THREE.Group(); piv.position.set(x, .36, z); const m = new THREE.Mesh(wheelGeo(w, 'M'), tyM); m.castShadow = m.receiveShadow = !ghost; piv.add(m); root.add(piv); root.userData.wheels.push({ piv, m, w, front: i < 2 });
-  });
+  const add = (g, m, p = near) => { const o = new THREE.Mesh(g, m); o.receiveShadow = !ghost; p.add(o); return o; }, body = add(G.body, mat);
+  // Helm: Schale mit Kinnpartie, dunkles Visier, Streifen
+  const hg = new Geo(); hg.p = G.up.p.slice(); hg.n = G.up.n.slice(); hg.c = G.up.c.slice(); hg.r = G.up.r.slice();
+  hg.add(sloft([[.175, .85, 0, .1, .1], [.14, .86, 0, .2, .2], [.06, .872, 0, .25, .26], [-.04, .875, 0, .255, .265], [-.12, .87, 0, .2, .21], [-.155, .865, 0, .1, .1]], 3, 16, .9), helmet).add(sloft([[.178, .88, 0, .13, .055], [.15, .884, 0, .212, .08], [.08, .889, 0, .262, .085], [.02, .89, 0, .262, .06]], 3, 14, .85), '#0b0d10').add(sloft([[.12, .982, 0, .05, .01], [.02, 1.005, 0, .06, .012], [-.1, .972, 0, .05, .012]], 3, 8), c1).add(sloft([[.06, .74, 0, .3, .14], [-.12, .75, 0, .34, .16]], 2, 12), c1);
+  const upper = add(hg.done(), mat), flap = add(G.flap, mat); flap.position.set(-2.3, 1.05, 0); flap.rotation.z = -.55;
+  if (!ghost && num !== '') {
+    const dm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c1, c2), transparent: true, depthWrite: false, roughness: .42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), d = new THREE.Mesh(decalGeo(G.body), dm); d.receiveShadow = true; near.add(d);
+    const fm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c2, c1), transparent: true, depthWrite: false, roughness: .42 }), fg = new THREE.PlaneGeometry(.8, .17), q = fg.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) * .5); const f = new THREE.Mesh(fg, fm); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))); f.position.set(-.115, -.036, 0); flap.add(f); // Teamname am Heckflügel, von hinten lesbar
+  }
+  root.userData = { body, upper, flap, near, wheels: [], tyres: {} };
+  WHEELS.forEach(([x, z, w], i) => { const piv = new THREE.Group(); piv.position.set(x, .36, z); const m = add(wheelGeo(w, 'M'), tyM, piv); near.add(piv); root.userData.wheels.push({ piv, m, w, front: i < 2 }); });
+  if (!ghost) { const f = root.userData.far = new THREE.Mesh(G.far, mat); f.visible = false; root.add(f); /* Schatten wirft immer das einfache Modell, das spart den Großteil der Arbeit */ const s = new THREE.Mesh(G.far, SHM); s.castShadow = true; root.add(s); root.userData.shade = s; }
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.5), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, opacity: ghost ? 0 : .6 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = .035; sh.position.x = .2; root.add(sh);
   return root;
@@ -271,11 +347,11 @@ const TYC = { S: '#ff3b30', M: '#ffd21f', H: '#f4f4f4', I: '#36c25a', W: '#2f8cf
 function wheelGeo(w, t) {
   return _wg[w + t] ||= (() => {
     const g = new Geo(), R = [Math.PI / 2, 0, 0], h = w / 2, P = [[.235, -h + .012], [.26, -h + .002], [.3, -h], [.335, -h + .008], [.352, -h + .028], [.36, -h + .06], [.36, h - .06], [.352, h - .028], [.335, h - .008], [.3, h], [.26, h - .002], [.235, h - .012]].map(q => new THREE.Vector2(...q));
-    g.add(new THREE.LatheGeometry(P, 40), '#1b1b1c', { r: R });
+    g.add(new THREE.LatheGeometry(P, 28), '#1b1b1c', { r: R });
     for (const s of [-1, 1]) {
-      const ro = [s < 0 ? Math.PI : 0, 0, 0]; g.add(new THREE.RingGeometry(.29, .312, 40), TYC[t], { p: [0, 0, s * (h + .0015)], r: ro });
-      g.add(new THREE.CylinderGeometry(.238, .225, .05, 32, 1, true), '#3c4045', { p: [0, 0, s * (h - .03)], r: R }).add(new THREE.CircleGeometry(.228, 30), '#101113', { p: [0, 0, s * (h - .052)], r: ro });
-      for (let k = 0; k < 10; k++) g.box(.17, .016, .014, '#7d848a', [Math.cos(k * .6283) * .13, Math.sin(k * .6283) * .13, s * (h - .036)], [0, 0, k * .6283]); g.add(new THREE.CylinderGeometry(.036, .044, .03, 14), '#c9a227', { p: [0, 0, s * (h - .03)], r: R });
+      const ro = [s < 0 ? Math.PI : 0, 0, 0]; g.add(new THREE.RingGeometry(.29, .312, 28), TYC[t], { p: [0, 0, s * (h + .0015)], r: ro });
+      g.add(new THREE.CylinderGeometry(.238, .225, .05, 22, 1, true), '#3c4045', { p: [0, 0, s * (h - .03)], r: R }).add(new THREE.CircleGeometry(.228, 20), '#101113', { p: [0, 0, s * (h - .052)], r: ro });
+      for (let k = 0; k < 10; k++) g.box(.17, .016, .014, '#7d848a', [Math.cos(k * .6283) * .13, Math.sin(k * .6283) * .13, s * (h - .036)], [0, 0, k * .6283]); g.add(new THREE.CylinderGeometry(.036, .044, .03, 8), '#c9a227', { p: [0, 0, s * (h - .03)], r: R });
     }
     return g.done();
   })();

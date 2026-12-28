@@ -29,7 +29,10 @@ let nmOwn = store.get('names', null); if (!Array.isArray(nmOwn)) nmOwn = []; nmO
 const COLDEF = TEAMS.map(t => t.slice(1, 4)), HEX = /^#[0-9a-f]{6}$/i; let colOwn = store.get('cols', null); if (!Array.isArray(colOwn)) colOwn = [];
 function setCols() { TEAMS.forEach((t, k) => { for (let e = 0; e < 3; e++) t[e + 1] = HEX.test(colOwn[k]?.[e]) ? colOwn[k][e] : COLDEF[k][e]; }); } setCols();
 const swatch = t => `linear-gradient(180deg,${t[1]} 0 56%,${t[2]} 56% 80%,${t[3]} 80%)`;
-const nmOf = (k, e) => nmOwn[k][e].trim() || NMDEF[k][e];
+const nmOf = (k, e) => (e ? nmOwn[k][e].replace(/\s*#?\d{1,2}\s*$/, '') : nmOwn[k][e]).trim() || NMDEF[k][e];
+// Startnummern: aus dem Namensfeld ("Name 12"), sonst die Vorgabe; doppelte Vorgaben rücken weiter
+const NRDEF = [[28, 57], [36, 71], [15, 49], [52, 9], [66, 34], [17, 83], [45, 61], [38, 92], [24, 79], [53, 19], [68, 39]];
+function nrs() { const own = (k, e) => { const m = /(\d{1,2})\s*$/.exec(nmOwn[k][e]); return m && +m[1] ? +m[1] : 0; }, used = new Set(), r = NRDEF.map(() => [0, 0, 0]); for (const p of [0, 1]) for (let k = 0; k < r.length; k++) for (const e of [1, 2]) { let n = own(k, e); if (!p !== !!n) continue; if (p) { n = NRDEF[k][e - 1]; while (used.has(n)) n = n % 99 + 1; } used.add(n); r[k][e] = n; } return r; }
 // Drei Buchstaben für die Rangliste aus dem Nachnamen, doppelte Kürzel bekommen eine Ziffer
 function codes() { const used = new Set(), r = NMDEF.map(() => ['', '', '']); for (let k = 0; k < TEAMS.length; k++) for (const e of [1, 2]) { const n = nmOf(k, e), l = [...(n.split(/\s+/).pop().replace(/[^\p{L}\p{N}]/gu, '') || n)].slice(0, 3).join('').toUpperCase(); let c = CODE[n] || l, z = 2; while (used.has(c)) c = [...l].slice(0, 2).join('') + z++; used.add(c); r[k][e] = c; } return r; }
 const TY = { S: { n: 'Soft', g: 1.03, w: .105 }, M: { n: 'Medium', g: 1.005, w: .07 }, H: { n: 'Hart', g: .982, w: .047 }, I: { n: 'Inter', g: 1, w: .06 }, W: { n: 'Wet', g: 1, w: .06 } };
@@ -119,7 +122,7 @@ let camMode = O.cam;
 const camUI = () => document.body.classList.toggle('ckp', camMode === 3);
 function makeCar(i, me) {
   const tk = me ? 0 : (i + 1) >> 1, te = me ? 1 : i === 0 ? 2 : i % 2 ? 1 : 2, name = nmOf(tk, te), code = codes()[tk][te], tm = TEAMS[tk];
-  const o = buildCar(tm[1], tm[2], me ? '#ffd21f' : ['#fff', '#ffd21f', '#27a0d8', '#e8443a'][i % 4], false, tm[3]); scene.add(o);
+  const o = buildCar(tm[1], tm[2], me ? '#ffd21f' : ['#fff', '#ffd21f', '#27a0d8', '#e8443a'][i % 4], false, tm[3], nrs()[tk][te], nmOf(tk, 0)); scene.add(o);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprayT, transparent: true, depthWrite: false, opacity: 0 })); sp.scale.set(5, 3, 1); sp.position.set(-4.4, 1, 0); o.add(sp);
   return { o, sp, me, tm: TEAMS.indexOf(tm), name, code, col: tm[1], sw: swatch(tm), team: nmOf(tk, 0), sk: me ? 1 : 1 - i * (O.cars > 12 ? .0023 : .0045) + (Math.random() - .5) * .012, dist: 0, s: 0, lat: 0, v: 0, vy: 0, x: 0, z: 0, h: 0, r: 0, laps: 0, t0: 0, lastLap: null, best: null, pen: 0, warn: 0, wear: 0, ty: 'M', drs: false, dmg: 0, pit: null, box: null, stops: 0, off: false, inval: false, fin: null, side: 0, roll: 0, sec: [], secs: [0, 0, 0], ta: 0 };
 }
@@ -471,6 +474,7 @@ function ckData() {
   return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', note: p.dmg > .05 ? 'FLÜGEL' : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };
 }
 function paintFrame(dt = .016) {
+  for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), f = d > (u.far.visible ? LOD - 4 : LOD); u.far.visible = f; u.near.visible = !f; }
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
     // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
