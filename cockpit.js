@@ -4,7 +4,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   // Handschuhnähte in der kräftigsten Teamfarbe, Ärmel in der Grundfarbe
   const viv = [c2, c3, c1].map(c => { const h = new THREE.Color(c).getHSL({}); return [h.s * (1 - Math.abs(h.l * 2 - 1)), c]; }).sort((a, b) => b[0] - a[0])[0][1], slv = '#' + new THREE.Color(c1).lerp(new THREE.Color('#000'), .3).getHexString();
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 2, .03, 6), V3 = (x, y, z) => new THREE.Vector3(x, y, z), R = rng(4);
-  const key = new THREE.DirectionalLight('#fff1d8', 2.6), amb = new THREE.HemisphereLight('#cfe4f5', '#2c2f2b', .7); S.add(key, key.target, amb, cam); key.layers.enable(1); amb.layers.enable(1); key.target.position.set(0, -.2, -.4);
+  const key = new THREE.DirectionalLight('#ffe9c6', 2.6), amb = new THREE.HemisphereLight('#cfe4f5', '#2c2f2b', .7); S.add(key, key.target, amb, cam); key.layers.enable(1); amb.layers.enable(1); key.target.position.set(0, -.2, -.4);
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -.75, right: .75, top: .75, bottom: -.75, near: .5, far: 4 }); key.shadow.bias = -.0008; key.shadow.normalBias = .004; key.shadow.radius = .25;
   // Oberflächen: Kohlefaser, Stoff, Gummi, Lack
   const carbonT = tex(64, 64, x => { for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { const w = (a + b) % 4 < 2, g = w ? x.createLinearGradient(a * 8, 0, a * 8 + 8, 0) : x.createLinearGradient(0, b * 8, 0, b * 8 + 8); g.addColorStop(0, w ? '#44484c' : '#2b2e31'); g.addColorStop(.5, w ? '#585d62' : '#363a3e'); g.addColorStop(1, w ? '#44484c' : '#2b2e31'); x.fillStyle = g; x.fillRect(a * 8, b * 8, 8, 8); } }, 1);
@@ -45,7 +45,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   { const g = new Geo(); for (const x of [-.2, .2, -.33, .33]) g.add(new THREE.CylinderGeometry(.005, .005, .004, 6), '#9aa0a5', { p: [x, .16, Math.abs(x) > .3 ? -.37 : -.545], r: [1.35, 0, 0] }); add(g, metal); }
 
   // Rückspiegel: mittig im Bügel
-  const rt = new THREE.WebGLRenderTarget(512, 144), rear = new THREE.PerspectiveCamera(22, 512 / 144, .5, 2500), glass = new THREE.MeshBasicMaterial({ map: rt.texture, color: '#dfe6ea' });
+  const rt = new THREE.WebGLRenderTarget(512, 144), rear = new THREE.PerspectiveCamera(22, 512 / 144, .5, 1800), glass = new THREE.MeshBasicMaterial({ map: rt.texture, color: '#dfe6ea' });
   { const g = new THREE.Group(); g.position.set(0, .0865, -.5); g.rotation.x = .14; g.scale.setScalar(.78); const shp = (w, h, r) => { const p = new THREE.Shape(), x = w / 2, y = h / 2; p.moveTo(-x + r, -y); p.lineTo(x - r, -y); p.absarc(x - r, 0, y, -Math.PI / 2, Math.PI / 2); p.lineTo(-x + r, y); p.absarc(-x + r, 0, y, Math.PI / 2, Math.PI * 1.5); return p; };
     add(new Geo().add(new THREE.ExtrudeGeometry(shp(.262, .056, .028), { depth: .008, bevelSize: .003, bevelThickness: .003, bevelSegments: 3, curveSegments: 20 }), '#ffffff', { p: [0, 0, -.012] }), carbon, g);
     const m = new THREE.ShapeGeometry(shp(.252, .046, .023), 24), p = m.attributes.position, u = m.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, 1 - (p.getX(i) / .252 + .5), .5 + p.getY(i) / .252 * 3.55 * .98); const q = new THREE.Mesh(m, glass); q.position.z = .0005; g.add(q); S.add(g); }
@@ -112,7 +112,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
       hs += ((p.gy || 0) - hs) * Math.min(1, dt * 5); const j = p.v > 5 ? .0005 * Math.min(1, p.v / 40) : 0; cam.position.set(bx, clamp((hs - (p.gy || 0)) * .45, -.012, .012) + (Math.random() - .5) * j, bz); // Kopf bleibt träge, das Cockpit hebt und senkt sich
       cam.rotation.set(-.075, -look, 0, 'YXZ'); cam.fov = 44 + p.v * .025; // eigener Bildwinkel, unabhängig von der Strecke
       cam.aspect = main.aspect; cam.updateProjectionMatrix();
-      const Ch = Math.cos(p.h), Sh = Math.sin(p.h); key.position.set((-70 * Sh + 45 * Ch) / 75, 1.35, -.4 - (70 * Ch + 45 * Sh) / 75); // Sonne dreht sich mit der Fahrtrichtung
+      const Ch = Math.cos(p.h), Sh = Math.sin(p.h); key.position.set((-78 * Sh + 52 * Ch) / 80, 1.12, -.4 - (78 * Ch + 52 * Sh) / 80); // Sonne dreht sich mit der Fahrtrichtung
       W.updateWorldMatrix(true, false); arms.forEach((m, i) => { const s = m.userData.s, P = hands[i], hi = Math.max(0, rot * -s), lo = Math.max(0, rot * s); // hi: diese Hand geht nach oben
         P.rotation.set(0, 0, rot * (hi > 0 ? .62 : .3)); P.updateWorldMatrix(false, true); const M = P.children[0].matrixWorld;
         a.set(s * (HG.WR[0] - HG.D[0] * .046), HG.WR[1] - HG.D[1] * .046, HG.WR[2] - HG.D[2] * .046).applyMatrix4(M); fd.set(-s * HG.D[0], -HG.D[1], -HG.D[2]).transformDirection(M);
@@ -121,6 +121,6 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
       dt2 -= dt; if (dt2 <= 0) { dt2 = .07; screen(data()); }
       if (n++ % (quick ? 5 : 3) === 0) { const y = p.o.position.y; rear.position.set(p.x - Ch * 2.9, y + 1.15, p.z - Sh * 2.9); rear.lookAt(p.x - Ch * 40, y + .2 - 37 * data.slope, p.z - Sh * 40); const au = rd.shadowMap.autoUpdate; rd.shadowMap.autoUpdate = false; rd.setRenderTarget(rt); rd.clear(); rd.render(scene, rear); rd.setRenderTarget(null); rd.shadowMap.autoUpdate = au; }
     },
-    light(g, env) { key.intensity = mix(2.6, .45, g); amb.intensity = mix(.7, .85, g); if (env) S.environment = env; }, screen
+    light(g, env) { key.intensity = mix(3.1, .45, g); amb.intensity = mix(.7, .85, g); if (env) S.environment = env; }, screen
   };
 }

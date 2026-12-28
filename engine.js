@@ -147,7 +147,7 @@ class Track {
    Muster: 1 Carbongewebe, 3 Beton und Putz, 4 Reifengummi, 5 gebürstetes Metall. Ohne Eintrag gilt der Lack oder Stoff des Materials. */
 const RG = { '#15171a': [.5, .55, 0, 1], '#0a0b0c': [.92, 1], '#050505': [.95, 1], '#0b0d10': [.06, 0], '#1b1b1c': [.8, 1, 0, 4], '#3c4045': [.36, 1, .9, 5], '#7d848a': [.27, 1, 1, 5], '#c9a227': [.26, 1, 1, 5], '#101113': [.7, 1], '#23282c': [.14, 1], '#34434a': [.08, 1], '#2c3b42': [.08, 1], '#33454e': [.1, 1],
   '#a9632f': [.62, 1, .35], '#b5432e': [.5, 1, .25], '#ddd': [.42, 1, .8, 5], '#30363a': [.45, 1, .6, 5], '#e9e7e1': [.82, 1, 0, 3], '#dcd9d1': [.86, 1, 0, 3], '#efe9dc': [.88, 1, 0, 3], '#1d2024': [.62, 1], '#26292d': [.7, 1], '#17191c': [.45, 1], '#fefefe': [.2, 1],
-  '#28502f': [.96, 1], '#2f5c36': [.96, 1], '#38693f': [.96, 1], '#5b4030': [.95, 1], '#8a5a34': [.85, 1], '#7a3b26': [.8, 1], '#6b4226': [.85, 1] };
+  '#2a452b': [.96, 1], '#335234': [.96, 1], '#3f623c': [.96, 1], '#5b4030': [.95, 1], '#8a5a34': [.85, 1], '#7a3b26': [.8, 1], '#6b4226': [.85, 1] };
 const PBR_FN = `
 varying vec4 vRg; varying vec3 vOp, vOn;
 float hs3( vec3 p ) { p = fract( p * .1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
@@ -281,9 +281,9 @@ let _surf; function surfaces() {
   if (_surf) return _surf; const n = 512, lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
   // Asphalt: Splittkörnung, dazu feine Risse und Flicken
   const a1 = tileNoise(n, 256, 3), a2 = tileNoise(n, 128, 5), a3 = tileNoise(n, 9, 8), cr = new Float32Array(n * n), r = rng(21); for (let q = 0; q < 7; q++) { let x = r() * n, y = r() * n, a = r() * 6.3; for (let i = 0; i < 230; i++) { a += (r() - .5) * .75; x += Math.cos(a); y += Math.sin(a); cr[mod(Math.round(y), n) * n + mod(Math.round(x), n)] = 1; } }
-  const A = a1.map((v, k) => v * .55 + a2[k] * .45 - cr[k] * .9), as = relief(n, A, 1.15, (h, k) => { const v = 78 + (a1[k] * .55 + a2[k] * .45) * 26 + (a3[k] - .5) * 13 - cr[k] * 26; return [v * 1.015, v, v * .975]; }, k => [clamp(.98 - a1[k] * .2 - smooth(.55, .85, a3[k]) * .06 - cr[k] * .35, 0, 1), clamp(a3[k] * .75 + a2[k] * .25, 0, 1), clamp(.62 + a1[k] * .4 + a2[k] * .2 - cr[k] * .5, 0, 1)]);
+  const A = a1.map((v, k) => v * .55 + a2[k] * .45 - cr[k] * .9), as = relief(n, A, 1.15, (h, k) => { const v = 88 + (a1[k] * .55 + a2[k] * .45) * 26 + (a3[k] - .5) * 13 - cr[k] * 26; return [v * 1.03, v, v * .955]; }, k => [clamp(.98 - a1[k] * .2 - smooth(.55, .85, a3[k]) * .06 - cr[k] * .35, 0, 1), clamp(a3[k] * .75 + a2[k] * .25, 0, 1), clamp(.62 + a1[k] * .4 + a2[k] * .2 - cr[k] * .5, 0, 1)]);
   // Wiese: Büschel
-  const g1 = tileNoise(n, 170, 11), g2 = tileNoise(n, 46, 13), g3 = tileNoise(n, 8, 17), gr = relief(n, g1.map((v, k) => v * .6 + g2[k] * 1.1), 2.6, (h, k) => { const c = lerp3([70, 112, 38], [130, 176, 82], clamp(g1[k] * .5 + g2[k] * .6 - .05, 0, 1)), m = .9 + g3[k] * .2; return c.map(v => v * m); }, k => [clamp(1.02 - g1[k] * .2 - g2[k] * .16, 0, 1), 0, clamp(.45 + g1[k] * .4 + g2[k] * .5, 0, 1)]);
+  const g1 = tileNoise(n, 170, 11), g2 = tileNoise(n, 46, 13), g3 = tileNoise(n, 8, 17), gr = relief(n, g1.map((v, k) => v * .6 + g2[k] * 1.1), 2.6, (h, k) => { const c = lerp3([72, 98, 38], [132, 156, 76], clamp(g1[k] * .5 + g2[k] * .6 - .05, 0, 1)), m = .9 + g3[k] * .2; return c.map(v => v * m); }, k => [clamp(1.02 - g1[k] * .2 - g2[k] * .16, 0, 1), 0, clamp(.45 + g1[k] * .4 + g2[k] * .5, 0, 1)]);
   // Kies: Steine und Harkspuren
   const k1 = tileNoise(n, 150, 23), k2 = tileNoise(n, 75, 29), rk = k1.map((_, k) => Math.sin((k % n) / n * Math.PI * 2 * 22) * .5 + .5), ki = relief(n, k1.map((v, k) => v * .9 + k2[k] * .6 + rk[k] * .75), 2.4, (h, k) => { const v = .74 + (k1[k] * .5 + k2[k] * .3 + rk[k] * .12) * .42; return [214 * v, 194 * v, 152 * v]; }, k => [clamp(1 - k2[k] * .3, 0, 1), 0, clamp(.4 + k1[k] * .4 + k2[k] * .3 + rk[k] * .3, 0, 1)]);
   // Leitplanke: verzinktes Stahlprofil mit zwei Wellen, Stoß alle 4 m, Schleifspuren
@@ -312,7 +312,7 @@ function buildWorld(T, wet, low) {
   const k = v => () => v, noise = (base, vr, n) => (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { x.fillStyle = vr[i % vr.length]; x.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } };
   const SF = surfaces(), grassT = SF.gr.cm, asT = SF.as.cm, V2 = v => new THREE.Vector2(v, v), grassM = low ? {} : { normalMap: SF.gr.nm, normalScale: V2(.8), roughnessMap: SF.gr.rm, roughness: 1, aoMap: SF.gr.rm, aoMapIntensity: .8 };
   // Mähstreifen im Gras
-  const cA = new THREE.Color('#ffffff'), cB = new THREE.Color('#dfe8cf');
+  const cA = new THREE.Color('#ffffff'), cB = new THREE.Color('#d3dcc0');
   // Zwei Streifen links und rechts, die am Asphaltrand beginnen, damit unter der Fahrbahn nichts durchstoßen kann
   const vg = (i, s) => { const v = (s > 0 ? T.vR : T.vL)[i]; return s === PS && T.bend[i] > .05 ? Math.min(v, Math.max(hw + 3.2, T.pl[i] - 6)) : v; }, step = (i, s, f) => s * mix(hw - .35, vg(i, s), f);
   for (const sd of [-1, 1]) { const F = [0, .1, .25, .5, 1], c = F.map(f => [i => step(i, sd, f), k(-.03)]); c.push([i => sd * (vg(i, sd) + 9), k(-9)]); if (sd < 0) c.reverse(); strip(c, M({ map: grassT, vertexColors: true, ...grassM }), { flatUp: 1, k: 'green', n: 'Grünstreifen', col: i => (i >> 2) % 2 ? cA : cB }); }
@@ -414,27 +414,34 @@ function buildWorld(T, wet, low) {
   const hill = (x, z) => Math.sin(x * .0061 + 1.3) * Math.cos(z * .0053) * 22 + Math.sin(x * .013 + z * .011) * 9 + Math.sin(z * .021 - x * .017) * 4;
   const ground = (x, z) => { let d = 1e12, a = 0, b = 0; for (const p of Pn) { const q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < d) d = q; const w = 1 / (q * q + 1); a += w; b += w * p[2]; } d = Math.sqrt(d); const o = Math.max(0, Math.hypot(x - cx, z - cz) - half * .9); return [b / a - 2.6 * (1 - smooth(62, 92, d)) + smooth(70, 250, d) * (hill(x, z) + 8) + smooth(90, 330, d) * (o * o * .00011 + o * .06), d]; };
   {
-    const S = half * 2 + 1700, q = 210, g = new THREE.PlaneGeometry(S, S, q, q); g.rotateX(-Math.PI / 2); const p = g.attributes.position, c = [], a = new THREE.Color('#5d8a38'), b = new THREE.Color('#7fa64c'), f = new THREE.Color('#3f6b34'), t = new THREE.Color();
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i) + cx, z = p.getZ(i) + cz, h = ground(x, z); p.setXYZ(i, x, h[0], z); t.copy(a).lerp(b, .5 + .5 * Math.sin(x * .013) * Math.cos(z * .016)).lerp(f, smooth(120, 600, h[1])); c.push(t.r, t.g, t.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const land = new THREE.Mesh(g, M({ vertexColors: true })); land.userData = { k: 'green', n: 'Gelände' }; W.add(land);
+    const R2 = rng(77), S = half * 2 + 1700, q = 210, g = new THREE.PlaneGeometry(S, S, q, q); g.rotateX(-Math.PI / 2); const p = g.attributes.position, c = [], a = new THREE.Color('#537a35'), b = new THREE.Color('#7d994b'), f = new THREE.Color('#3d5a31'), wd = new THREE.Color('#2c4424'), t = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i) + cx, z = p.getZ(i) + cz, h = ground(x, z); p.setXYZ(i, x, h[0], z); t.copy(a).lerp(b, .5 + .5 * Math.sin(x * .013) * Math.cos(z * .016)).lerp(f, smooth(160, 700, h[1])).lerp(wd, .55 * smooth(.1, .75, Math.sin(x * .017 + 2) * Math.cos(z * .019 + 1)) * smooth(45, 80, h[1])).multiplyScalar(.93 + .14 * R2()); c.push(t.r, t.g, t.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
+    // In Kacheln, damit nur das Gelände im Blickfeld gezeichnet wird
+    const mt = new THREE.MeshLambertMaterial({ vertexColors: true }), old = g.index.array, K = 7, st = q / K;
+    for (let a = 0; a < K; a++) for (let b = 0; b < K; b++) {
+      const ix = []; for (let y = a * st; y < (a + 1) * st; y++) for (let x = b * st; x < (b + 1) * st; x++) { const o = (y * q + x) * 6; for (let e = 0; e < 6; e++) ix.push(old[o + e]); }
+      const t = new THREE.BufferGeometry(), bx = new THREE.Box3(), v = new THREE.Vector3(); for (const n of ['position', 'normal', 'color']) t.setAttribute(n, g.attributes[n]); t.setIndex(ix); for (const i of ix) bx.expandByPoint(v.fromBufferAttribute(p, i)); t.boundingBox = bx; t.boundingSphere = bx.getBoundingSphere(new THREE.Sphere());
+      const land = new THREE.Mesh(t, mt); land.userData = { k: 'green', n: 'Gelände' }; W.add(land);
+    }
   }
   // Bergkette
   {
-    const r0 = half + 750, na = 150, nr = 9, p = [], c = [], ix = [], hF = new THREE.Color('#40663a'), hR = new THREE.Color('#8a8c88'), hS = new THREE.Color('#f6f9fb'), t = new THREE.Color(), pk = sc.peaks || 0, base = T.Y.reduce((a, b) => a + b) / N;
+    const r0 = half + 750, na = 240, nr = 14, p = [], c = [], ix = [], hF = new THREE.Color('#3c5638'), hR = new THREE.Color('#77757a'), hS = new THREE.Color('#f3f6fb'), t = new THREE.Color(), pk = sc.peaks || 0, base = T.Y.reduce((a, b) => a + b) / N;
     for (let j = 0; j <= nr; j++) for (let i = 0; i < na; i++) {
       const a = i / na * 2 * Math.PI, u = j / nr, rd = Math.abs(Math.sin(a * 5 + 1)) * .35 + Math.abs(Math.sin(a * 11 + 2.2)) * .3 + Math.abs(Math.sin(a * 23)) * .2 + R() * .15 + .25;
       const y = base + 30 + Math.sin(Math.min(1, u * 1.25) * Math.PI / 2) ** 1.5 * pk * rd + (R() - .5) * 50 * u - (j ? 0 : 60), r = r0 + u * 1000 + (R() - .5) * 60; p.push(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r);
       t.copy(hF).lerp(hR, smooth(90, 230, y + R() * 50)).lerp(hS, smooth((sc.snow || 9999) - 60, (sc.snow || 9999) + 40, y + R() * 70)); c.push(t.r, t.g, t.b);
       if (j < nr) { const b = j * na + i, d = j * na + (i + 1) % na; ix.push(b, d, b + na, d, d + na, b + na); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); W.add(new THREE.Mesh(g, M({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); W.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })));
   }
   // Fichten und Almhütten
   {
-    const g = new Geo().add(new THREE.CylinderGeometry(.25, .35, 2, 5), '#5b4030', { p: [0, 1, 0] }).add(new THREE.ConeGeometry(2.5, 4.4, 7), '#28502f', { p: [0, 3.6, 0] }).add(new THREE.ConeGeometry(1.9, 3.8, 7), '#2f5c36', { p: [0, 5.8, 0] }).add(new THREE.ConeGeometry(1.2, 3.2, 7), '#38693f', { p: [0, 7.9, 0] }).done();
-    const n = (sc.trees || 0) * (low ? .55 : 1) | 0, m = new THREE.InstancedMesh(g, std, n), d = new THREE.Object3D(); let q = 0, tr = 0;
-    while (q < n && tr++ < n * 12) { const x = cx + (R() - .5) * (half * 2 + 900), z = cz + (R() - .5) * (half * 2 + 700), h = ground(x, z), cl = Math.sin(x * .017 + 2) * Math.cos(z * .019 + 1) + R() * .9; if (h[1] < 47 || cl < .25 || T.block.some(b => Math.hypot(b[0] - x, b[1] - z) < b[2] + 8)) continue; d.position.set(x, h[0] - .4, z); d.rotation.y = R() * 6; d.scale.setScalar(1 + R() * 1.1); d.updateMatrix(); m.setMatrixAt(q++, d.matrix); }
-    m.count = q; m.frustumCulled = false; W.add(m);
+    const g = new Geo().add(new THREE.CylinderGeometry(.25, .35, 2, 5), '#5b4030', { p: [0, 1, 0] }).add(new THREE.ConeGeometry(2.5, 4.4, 7), '#2a452b', { p: [0, 3.6, 0] }).add(new THREE.ConeGeometry(1.9, 3.8, 7), '#335234', { p: [0, 5.8, 0] }).add(new THREE.ConeGeometry(1.2, 3.2, 7), '#3f623c', { p: [0, 7.9, 0] }).done();
+    const n = (sc.trees || 0) * (low ? .55 : 1) | 0, CL = new Map(), cw = 260, d = new THREE.Object3D(); let q = 0, tr = 0;
+    while (q < n && tr++ < n * 12) { const x = cx + (R() - .5) * (half * 2 + 900), z = cz + (R() - .5) * (half * 2 + 700), h = ground(x, z), cl = Math.sin(x * .017 + 2) * Math.cos(z * .019 + 1) + R() * .9; if (h[1] < 47 || cl < .25 || T.block.some(b => Math.hypot(b[0] - x, b[1] - z) < b[2] + 8)) continue; d.position.set(x, h[0] - .4, z); d.rotation.y = R() * 6; d.scale.setScalar(1 + R() * 1.1); d.updateMatrix(); const ck = Math.floor(x / cw) + ',' + Math.floor(z / cw); CL.has(ck) || CL.set(ck, []); CL.get(ck).push(d.matrix.clone()); q++; }
+    const tc = new THREE.Color(), R3 = rng(5); for (const l of CL.values()) { const m = new THREE.InstancedMesh(g, std, l.length); l.forEach((x, i) => { m.setMatrixAt(i, x); const v = .78 + R3() * .42; m.setColorAt(i, tc.setRGB(v * (.92 + R3() * .22), v, v * .95)); }); m.computeBoundingSphere(); W.add(m); } // je Waldstück eine Gruppe, außerhalb des Blickfelds entfällt sie
     const c = new Geo().box(12, 3.4, 9, '#efe9dc', [0, 1.7, 0]).box(12, 3, 9, '#8a5a34', [0, 4.8, 0]).box(13.4, .4, 7, '#7a3b26', [0, 7.6, 2.7], [.55, 0, 0]).box(13.4, .4, 7, '#7a3b26', [0, 7.6, -2.7], [-.55, 0, 0]).box(12.2, .2, 1, '#6b4226', [0, 3.6, 5]).box(12, .5, .4, '#d23b3b', [0, 4.1, 5.4]); for (const x of [-4, 0, 4]) c.box(1.3, 1.3, .1, '#33454e', [x, 5.2, 4.55]).box(1.3, 1.3, .1, '#33454e', [x, 2, 4.55]); const cg = c.done();
     for (let i = 0, t2 = 0; i < 16 && t2 < 900; t2++) { const x = cx + (R() - .5) * half * 2.1, z = cz + (R() - .5) * half * 1.6, h = ground(x, z); if (h[1] < 70 || h[1] > 260) continue; const o = new THREE.Mesh(cg, std); o.position.set(x, h[0] - 1, z); o.rotation.y = R() * 6; o.scale.setScalar(1.3); W.add(o); i++; }
   }
@@ -445,10 +452,16 @@ function buildWorld(T, wet, low) {
   }
   return W;
 }
+const SUN = new THREE.Vector3(78, 82, 52).normalize(); // Nachmittagssonne
 function buildSky(wet) {
-  const t = tex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); (wet ? [[0, '#5d6973'], [.5, '#a3adb4'], [1, '#a3adb4']] : [[0, '#1f6fc0'], [.33, '#5aa3de'], [.5, '#cfe6f3'], [1, '#cfe6f3']]).forEach(a => g.addColorStop(...a)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const t = tex(16, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); (wet ? [[0, '#5d6973'], [.5, '#a3adb4'], [1, '#a3adb4']] : [[0, '#1c5fae'], [.25, '#3f86cb'], [.41, '#86b9e2'], [.475, '#c4dcec'], [.5, '#e9e6da'], [1, '#d8dfe0']]).forEach(a => g.addColorStop(...a)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   const G = new THREE.Group(); G.add(new THREE.Mesh(new THREE.SphereGeometry(5200, 24, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })));
-  if (!wet) { const c = tex(256, 128, (x) => { const r = rng(3); for (let i = 0; i < 46; i++) { const a = 40 + r() * 176, y = 84 - r() * 36 * Math.sin((a - 30) / 200 * Math.PI), s = 14 + r() * 24, g = x.createRadialGradient(a, y, 0, a, y, s); g.addColorStop(0, 'rgba(255,255,255,.34)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 128); } }), r = rng(9);
-    for (let i = 0; i < 15; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: c, fog: false, depthWrite: false, opacity: .9 })), a = i / 15 * 6.283 + r() * .3; s.position.set(Math.cos(a) * 4300, 900 + r() * 1100, Math.sin(a) * 4300); s.scale.set(1500 + r() * 900, 560 + r() * 300, 1); G.add(s); } }
+  if (!wet) {
+    // Haufenwolken: helle Kuppen, flache graublaue Unterseite
+    const cl = k => tex(256, 128, x => { const r = rng(k), P = []; for (let i = 0; i < 60; i++) { const u = r() * 2 - 1, h = (1 - u * u) * (.55 + .45 * Math.sin(u * 5 + k)); P.push([128 + u * 96, 92 - r() * 58 * Math.max(.12, h), 9 + r() * 17]); } P.sort((a, b) => b[1] - a[1]); for (const [a, y, s] of P) { const q = clamp((92 - y) / 55, 0, 1), g = x.createRadialGradient(a - s * .15, y - s * .25, 0, a, y, s), c = [mix(176, 255, q), mix(190, 252, q), mix(208, 246, q)].map(v => v | 0).join(); g.addColorStop(0, `rgba(${c},.75)`); g.addColorStop(.55, `rgba(${c},.42)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(0, 0, 256, 128); } }), CT = [3, 8, 14].map(cl), r = rng(9);
+    for (let i = 0; i < 17; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: CT[i % 3], fog: false, depthWrite: false, opacity: .9 })), a = i / 17 * 6.283 + r() * .3, k = r(); s.position.set(Math.cos(a) * 4300, 620 + k * 1300, Math.sin(a) * 4300); s.scale.set(1100 + k * 1200, 430 + k * 420, 1); G.add(s); }
+    // Sonne mit warmem Hof
+    const su = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [a, v] of [[0, 1], [.05, 1], [.075, .5], [.2, .24], [.5, .07], [1, 0]]) g.addColorStop(a, `rgba(255,240,208,${v})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }), fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); su.position.copy(SUN).multiplyScalar(4500); su.scale.set(3400, 3400, 1); su.userData.sun = 1; G.add(su);
+  }
   return G;
 }

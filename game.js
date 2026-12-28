@@ -47,9 +47,9 @@ const SEG = { fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mod
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
 rd.toneMapping = THREE.ACESFilmicToneMapping; rd.shadowMap.type = THREE.PCFShadowMap; // weicher Filter siehe engine.js
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .25, 7000), sun = new THREE.DirectionalLight('#fff3dc', 3), hemi = new THREE.HemisphereLight('#d5ebff', '#6c7f4a', 1.5);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .25, 7000), sun = new THREE.DirectionalLight('#ffe9c6', 3), hemi = new THREE.HemisphereLight('#c4dcf8', '#77764f', 1.5);
 scene.add(sun, sun.target, hemi); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 10, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = .24;
-let shOff = false; const sL = new THREE.Vector3(70, 110, 45).normalize(), sR = new THREE.Vector3(0, 1, 0).cross(sL).normalize(), sU = new THREE.Vector3().crossVectors(sL, sR);
+let shOff = false; const sL = SUN.clone(), sR = new THREE.Vector3(0, 1, 0).cross(sL).normalize(), sU = new THREE.Vector3().crossVectors(sL, sR);
 // Schattenfeld liegt vor dem Auto und rastet auf Bildpunkten ein, damit Kanten nicht flimmern
 function sunAt(x, y, z, h = 0, a = 0) { const q = 68 / sun.shadow.mapSize.x, t = sun.target.position.set(x + Math.cos(h) * a, y, z + Math.sin(h) * a); for (const e of [sR, sU]) { const d = t.dot(e); t.addScaledVector(e, Math.round(d / q) * q - d); } sun.position.copy(t).addScaledVector(sL, 138); }
 let T, world, sky, builtKey = '', ratio = 1;
@@ -68,11 +68,11 @@ function build() {
   T.prof = T.profile(1); T.path = null; resize();
 }
 // Himmel, Licht, Nebel, Nässe und Regen an das aktuelle Wetter anpassen
-const cF = [new THREE.Color('#c7dfee'), new THREE.Color('#a9b4ba'), new THREE.Color('#87939a')], cS = [new THREE.Color('#ffffff'), new THREE.Color('#7e898f')], cW = [new THREE.Color('#ffffff'), new THREE.Color('#8f9499')], cP = [new THREE.Color('#c9cdd0'), new THREE.Color('#80868b')];
+const cF = [new THREE.Color('#bcd3e4'), new THREE.Color('#a9b4ba'), new THREE.Color('#87939a')], cS = [new THREE.Color('#ffffff'), new THREE.Color('#7e898f')], cW = [new THREE.Color('#ffffff'), new THREE.Color('#8f9499')], cP = [new THREE.Color('#c9cdd0'), new THREE.Color('#80868b')];
 function applyWx(w) {
-  const g = clamp(w.cloud * .72 + w.rain * .35 - .06, 0, 1), m = T.mats, n = smooth(.02, .5, w.wet); sky.userData.grey.material.opacity = g; for (const s of sky.children) if (s.isSprite) { s.material.color.copy(cS[0]).lerp(cS[1], g); s.material.opacity = .9 * (1 - w.rain * .7); }
-  scene.fog.color.copy(cF[0]).lerp(cF[1], Math.min(1, g * 1.2)).lerp(cF[2], w.rain * .5); scene.fog.near = mix(mix(500, 260, g), 40, w.rain); scene.fog.far = mix(mix(5200, 3600, g), 1150, w.rain);
-  sun.intensity = mix(3, .45, g); hemi.intensity = mix(.9, 1.25, g); rd.toneMappingExposure = mix(.82, .86, g); const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
+  const g = clamp(w.cloud * .72 + w.rain * .35 - .06, 0, 1), m = T.mats, n = smooth(.02, .5, w.wet); sky.userData.grey.material.opacity = g; for (const s of sky.children) if (s.isSprite) { if (s.userData.sun) { s.material.opacity = Math.max(0, 1 - g * 1.5); s.visible = g < .66; continue; } s.material.color.copy(cS[0]).lerp(cS[1], g * .6); s.material.opacity = .9 * (1 - smooth(.35, .95, g) * .75); }
+  scene.fog.color.copy(cF[0]).lerp(cF[1], Math.min(1, g * 1.2)).lerp(cF[2], w.rain * .5); scene.fog.near = mix(mix(180, 160, g), 40, w.rain); scene.fog.far = mix(mix(3900, 3200, g), 1150, w.rain);
+  sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.86, .88, g); const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
   m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); const o = n * smooth(.15, 1, w.dry) * .85; m.dry.opacity = o; m.dryMesh.visible = o > .02;
   rain.visible = w.rain > .03; rain.material.opacity = .16 + .3 * w.rain; rain.geometry.setDrawRange(0, Math.round(2 * 700 * clamp(w.rain * 1.1, .12, 1)));
 }
@@ -513,11 +513,11 @@ function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all:
 function fpsAdd(ms, cpu) {
   if (!G.on || !O.fps) return; if (ms > 490 || FP.skip > 0) { FP.skip--; return; } // Start und Unterbrechungen zählen nicht
   FP.n++; FP.t += ms; FP.w = Math.max(FP.w, ms); FP.c += cpu; FP.h[Math.min(499, ms | 0)]++; FP.all++; FP.ms += ms;
-  if (FP.t >= 1000) { $('fps').textContent = `${Math.round(FP.n * 1000 / FP.t)} FPS, tief ${Math.round(1000 / FP.w)}, ${(FP.c / FP.n).toFixed(1).replace('.', ',')} ms, Schärfe ${sharp()} %${shOff ? ', ohne Schatten' : ''}`; FP.n = FP.t = FP.w = FP.c = 0; }
+  if (FP.t >= 1000) { $('fps').textContent = `${Math.round(FP.n * 1000 / FP.t)} FPS, tief ${Math.round(1000 / FP.w)}, ${(FP.c / FP.n).toFixed(1).replace('.', ',')} ms, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}`; FP.n = FP.t = FP.w = FP.c = 0; }
 }
 const sharp = () => Math.round(ratio / Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35) * 100);
 // Durchschnitt und die langsamsten 1 % der Bilder
-function fpsSum() { if (!O.fps || FP.all < 120) return ''; let k = Math.ceil(FP.all / 100), i = 499; while (i > 0 && (k -= FP.h[i]) > 0) i--; return `<p class="fpss">Bildrate: im Schnitt ${Math.round(FP.all * 1000 / FP.ms)} FPS, in den schwächsten Momenten ${Math.round(1000 / (i + .5))} FPS, Schärfe ${sharp()} %${shOff ? ', ohne Schatten' : ''}</p>`; }
+function fpsSum() { if (!O.fps || FP.all < 120) return ''; let k = Math.ceil(FP.all / 100), i = 499; while (i > 0 && (k -= FP.h[i]) > 0) i--; return `<p class="fpss">Bildrate: im Schnitt ${Math.round(FP.all * 1000 / FP.ms)} FPS, in den schwächsten Momenten ${Math.round(1000 / (i + .5))} FPS, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}</p>`; }
 function frame(now) {
   if (!window.__stop) requestAnimationFrame(frame); const raw = now - last; let dt = Math.min(.1, raw / 1000 || .016); last = now; const c0 = performance.now();
   if (G.on && !G.paused) tick(dt); else if (!G.on && T && G.cars[0]) viewMenu(dt); else return;
