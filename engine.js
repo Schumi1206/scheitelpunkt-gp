@@ -230,7 +230,7 @@ function loft(S, seg = 14, pw = .62) {
 
 /* ---------- Auto: eigenes Design, Blickrichtung +x ---------- */
 const PITB = 16; // Abstand der Standplätze, einer je Team
-const WHEELS = [[1.78, -.8, .34], [1.78, .8, .34], [-1.62, -.78, .42], [-1.62, .78, .42]];
+const WHEELS = [[1.78, -.8, .3], [1.78, .8, .3], [-1.62, -.775, .39], [-1.62, .775, .39]];
 // Eigene Lackaufteilung für alle Teams: c1 Grundfarbe, c2 und c3 Akzente
 /* Bausteine: weiche Körper, Flügelprofile, Streben, Platten */
 function sloft(S, sub = 4, seg = 18, pw = .62) { // Querschnitte weich verbinden
@@ -248,62 +248,85 @@ const span = (z, f, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const q 
 function rod(a, b, w, h) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length(), y = d.normalize(), x = new THREE.Vector3(1, 0, 0).addScaledVector(y, -y.x).normalize(), z = new THREE.Vector3().crossVectors(x, y); return new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).applyMatrix4(new THREE.Matrix4().makeBasis(x.multiplyScalar(w), y.multiplyScalar(l), z.multiplyScalar(h)).setPosition(A.add(B).multiplyScalar(.5))); }
 function plate(P, d, bev) { const s = new THREE.Shape(P.map(q => new THREE.Vector2(...q))), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: !!bev, bevelSize: bev, bevelThickness: bev, bevelSegments: 2 }); g.translate(0, 0, -d / 2); return g; }
 const pipe = (P, r, n = 24, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(q => new THREE.Vector3(...q)), false, 'centripetal'), n, r, k);
+/* Dünne geformte Fläche mit Vorder- und Rückseite: f(u, v) liefert [x, y, z] */
+function sheet(f, nu, nv, th = .008) {
+  const p = [], ix = [], n = (nu + 1) * (nv + 1), q = (a, b) => b * (nu + 1) + a; for (const s of [0, 1]) for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { const w = f(a / nu, b / nv); p.push(w[0], w[1], w[2] + (s ? th : 0)); }
+  for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const i = q(a, b), j = i + nu + 1; ix.push(i, j, i + 1, i + 1, j, j + 1, i + n, i + 1 + n, j + n, i + 1 + n, j + 1 + n, j + n); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
 const _car = new Map();
-/* Karosserie je Farbsatz einmal bauen: nah in voller Feinheit, fern als einfaches Modell in einem Stück */
+/* Karosserie nach den Proportionen der Autos ab 2026: schmaler, löffelförmiger Frontflügel mit drei Elementen, tief unterschnittene Seitenkästen,
+   dreiteiliger Heckflügel auf zwei Stützen mit verjüngten Endplatten. Je Farbsatz einmal gebaut: nah in voller Feinheit, fern als einfaches Modell in einem Stück. */
 function carGeo(c1, c2, c3) {
   const key = c1 + c2 + c3; if (_car.has(key)) return _car.get(key); if (_car.size > 40) _car.clear();
-  const K = '#15171a', N = '#050505', g = new Geo(), up = new Geo(), fp = new Geo(), far = new Geo(), fu = new Geo();
-  // Nase und Zelle
-  const mono = [[2.98, .235, 0, .17, .075], [2.86, .25, 0, .215, .125], [2.45, .305, 0, .28, .2], [1.85, .39, 0, .36, .29], [1.2, .455, 0, .47, .38], [.65, .475, 0, .62, .45], [.2, .485, 0, .72, .47], [-.3, .5, 0, .72, .5], [-.8, .46, 0, .58, .46]];
-  g.add(sloft(mono, 2, 16), c1); g.add(sloft([[2.99, .235, 0, .178, .083], [2.86, .25, 0, .224, .134], [2.62, .283, 0, .259, .179]], 2, 16), c3);
-  g.add(sloft([[2.62, .374, 0, .1, .02], [2.3, .44, 0, .13, .024], [1.92, .517, 0, .15, .022]], 4, 10), c2); // Streifen auf der Nase
-  // Unterschneidung und Seitenkästen
-  g.add(sloft([[.55, .22, 0, .5, .24], [.1, .22, 0, .84, .3], [-.6, .21, 0, .86, .28], [-1.2, .2, 0, .6, .24], [-1.7, .21, 0, .34, .2]], 2, 10, .5), c2);
-  for (const z of [-1, 1]) {
-    const pod = [[.5, .545, z * .5, .44, .23], [.36, .53, z * .535, .55, .32], [0, .49, z * .55, .6, .38], [-.5, .43, z * .525, .54, .36], [-1, .34, z * .44, .42, .27], [-1.5, .235, z * .34, .28, .14]];
-    g.add(sloft(pod, 3, 14, .6), c1);
-    g.add(sloft([[.18, .67, z * .62, .3, .05], [-.2, .645, z * .63, .32, .055], [-.6, .585, z * .58, .28, .05], [-1.05, .455, z * .47, .2, .04]], 2, 8), c2); // Farbfeld auf der Schulter
-    g.add(loft([[.507, .55, z * .51, .37, .165], [.45, .55, z * .51, .37, .165]], 18), N); g.add(sloft([[.53, .435, z * .52, .42, .02], [.36, .425, z * .53, .5, .03]], 2, 12), K);
-    for (let i = 0; i < 6; i++) g.box(.012, .012, .2 - i * .012, K, [-.42 - i * .09, .612 - i * .021, z * (.44 - i * .013)]); // Kühlschlitze
-    // Leitbleche vor dem Unterboden
-    for (let i = 0; i < 3; i++) g.add(plate([[1.1 - i * .1, .07], [.5, .07], [.5, .13], [.75, .21], [1.0 - i * .1, .215]], .01), K, { p: [0, 0, z * (.3 + i * .13)], r: [0, z * -.08, 0] });
-    g.add(plate([[.55, .075], [-1.0, .075], [-1.0, .13], [-.2, .115], [.45, .14]], .012), K, { p: [0, 0, z * .775] });
-    // Frontflügel-Endplatte
-    g.add(plate([[3.0, .055], [2.42, .055], [2.36, .14], [2.4, .33], [2.52, .375], [2.72, .35], [2.9, .22], [3.0, .12]], .014, .004), c2, { p: [0, 0, z * .965] }); g.add(plate([[2.42, .335], [2.52, .381], [2.72, .356], [2.84, .272], [2.8, .245], [2.68, .305], [2.52, .33]], .024), c3, { p: [0, 0, z * .965] });
-    g.box(.3, .012, .08, K, [2.62, .06, z * 1.0]);
-    // Heckflügel-Endplatte mit Ausschnitt
-    g.add(plate([[-1.98, .62], [-2.0, 1.0], [-2.07, 1.1], [-2.5, 1.12], [-2.56, 1.06], [-2.56, .86], [-2.47, .8], [-2.45, .5], [-2.2, .44], [-2.06, .5]], .016, .004), c1, { p: [0, 0, z * .53] }); g.add(plate([[-2.0, 1.0], [-2.07, 1.106], [-2.5, 1.126], [-2.566, 1.066], [-2.566, .985], [-2.0, .94]], .03), c3, { p: [0, 0, z * .53] });
-    // Querlenker, Druckstrebe, Spurstange
-    const fz = z * .66, rz = z * .6; for (const [a, b, w, h] of [[[2.08, .47, z * .17], [1.8, .5, fz], .03, .009], [[1.42, .5, z * .22], [1.76, .5, fz], .03, .009], [[2.05, .27, z * .14], [1.8, .24, fz], .03, .009], [[1.4, .28, z * .2], [1.76, .24, fz], .03, .009], [[1.72, .53, z * .2], [1.8, .28, fz], .022, .012], [[2.0, .4, z * .16], [1.95, .42, fz], .02, .008],
-      [[-1.2, .46, z * .2], [-1.56, .49, rz], .03, .009], [[-1.95, .44, z * .08], [-1.66, .49, rz], .03, .009], [[-1.25, .24, z * .24], [-1.56, .23, rz], .03, .009], [[-2.0, .25, z * .1], [-1.66, .23, rz], .03, .009], [[-1.4, .52, z * .16], [-1.58, .28, rz], .022, .012], [[-1.62, .35, z * .1], [-1.62, .36, z * .68], .03, .03]]) g.add(rod(a, b, w, h), K);
-    // Bremstrommeln mit Belüftung
-    g.add(new THREE.CylinderGeometry(.2, .215, .1, 14), K, { p: [1.78, .36, z * .635], r: [Math.PI / 2, 0, 0] }).add(new THREE.CylinderGeometry(.2, .215, .1, 14), K, { p: [-1.62, .36, z * .575], r: [Math.PI / 2, 0, 0] }); g.box(.14, .17, .05, N, [1.96, .37, z * .61]);
-    // Spiegel
-    up.add(sloft([[.66, .815, z * .6, .15, .055], [.6, .815, z * .6, .2, .1], [.52, .815, z * .6, .21, .105]], 3, 12), c1); up.box(.006, .075, .17, '#33454e', [.516, .815, z * .6]); up.add(rod([.6, .775, z * .56], [.62, .66, z * .33], .03, .008), K); up.add(rod([.6, .81, z * .5], [.6, .72, z * .3], .025, .007), K);
+  const K = '#15171a', N = '#050505', g = new Geo(), up = new Geo(), fp = new Geo(), far = new Geo();
+  // Nase und Zelle: flache, breite Spitze, die auf dem Frontflügel sitzt
+  const mono = [[2.985, .245, 0, .17, .07], [2.9, .262, 0, .225, .115], [2.6, .315, 0, .26, .175], [2.2, .38, 0, .31, .235], [1.7, .445, 0, .38, .31], [1.2, .485, 0, .46, .38], [.7, .49, 0, .58, .45], [.2, .485, 0, .7, .47], [-.3, .5, 0, .7, .5], [-.8, .46, 0, .56, .46]];
+  g.add(sloft(mono, 2, 16, .5), c1); g.add(sloft([[2.99, .245, 0, .178, .078], [2.9, .262, 0, .233, .123], [2.6, .315, 0, .268, .183], [2.42, .345, 0, .292, .21]], 2, 16, .5), c3);
+  for (const z of [-1, 1]) g.add(plate([[2.93, .09], [2.6, .11], [2.62, .26], [2.88, .23]], .014, .003), K, { p: [0, 0, z * .088] }); // zwei Stützen zum Flügel
+  // Unterer Rumpf: tief eingezogen
+  g.add(sloft([[.72, .24, 0, .5, .3], [.2, .24, 0, .66, .32], [-.5, .235, 0, .66, .3], [-1.1, .235, 0, .46, .28], [-1.75, .25, 0, .3, .22]], 2, 12, .5), K);
+  // Frontflügel: Vorderkante in der Mitte vorn und tief, zu den Endplatten nach hinten und oben geschwungen
+  const FZ = .645, lx = q => 2.985 - .25 * q ** 1.7, ly = q => .078 + .115 * smooth(.16, .66, q) - .012 * smooth(.78, 1, q), half = (a, b, f, s, n = 7) => { const r = Array.from({ length: n + 1 }, (_, i) => { const z = mix(a, b, i / n); return [z * s, ...f(z / FZ)]; }); return s > 0 ? r : r.reverse(); };
+  g.add(foil(span(FZ, q => [lx(q), ly(q), .175 + .035 * smooth(.55, 1, q), .1 + .12 * q], 14), .1, .06), c1);
+  for (const s of [-1, 1]) {
+    g.add(foil(half(.125, .628, q => [lx(q) - .15 - .03 * smooth(.55, 1, q), ly(q) + .042 + .012 * q, .15 + .02 * q, .3 + .1 * q], s), .1, .07), c2);
+    g.add(foil(half(.12, .585, q => [lx(q) - .275 - .035 * smooth(.55, 1, q), ly(q) + .105 + .022 * q, .13 + .085 * smooth(.15, .7, q), .46 + .14 * q], s), .09, .08), K);
+    // Endplatte: unten außen, oben nach innen geneigt
+    const lean = y => s * (.66 - .3 * Math.max(0, y - .1) - .12 * Math.max(0, y - .3));
+    g.add(sheet((u, v) => { const x = mix(2.77, 2.2, u), top = .15 + .335 * smooth(-.05, .95, u), y = mix(.085, top, v); return [x, y, lean(y)]; }, 7, 4), c1);
+    g.add(sheet((u, v) => { const x = mix(2.6, 2.2, u), top = .15 + .335 * smooth(-.05, .95, mix(.3, 1, u)), y = mix(top - .05, top + .006, v); return [x, y, lean(y) + s * .006 - (s < 0 ? .004 : -.004)]; }, 6, 1, .01), c3);
+    // Fußplatte mit hochgezogener Außenkante, kleines Zusatzflügelchen außen
+    g.add(sheet((u, v) => [mix(mix(2.74, 2.6, v), mix(2.2, 2.16, v), u), .088 - .03 * Math.sin(v * 3.1) + .1 * v ** 2.4 + .02 * u, s * mix(.655, .87, v)], 5, 6, .001).toNonIndexed(), K);
+    g.add(foil(half(.61, .755, () => [2.42, .29, .19, .5], s, 2), .08, .07), K);
   }
-  // Motorabdeckung mit Lufteinlass und Finne
-  g.add(sloft([[-.2, .875, 0, .26, .27], [-.42, .85, 0, .33, .38], [-.8, .77, 0, .37, .5], [-1.25, .63, 0, .32, .46], [-1.7, .5, 0, .2, .3], [-2.15, .42, 0, .1, .16]], 3, 14, .7), c1); g.add(loft([[-.193, .905, 0, .17, .15], [-.3, .905, 0, .17, .15]], 16, .8), N);
-  g.add(plate([[-.85, .98], [-1.25, .985], [-2.05, .95], [-2.16, .86], [-2.05, .5], [-1.6, .6], [-1.2, .8]], .012, .003), c2); g.add(sloft([[-.24, 1.005, 0, .1, .03], [-.42, 1.035, 0, .13, .035], [-.8, 1.014, 0, .12, .034], [-1.2, .865, 0, .07, .03]], 3, 10), c2);
-  up.add(sloft([[-.2, 1.075, 0, .05, .03], [-.27, 1.08, 0, .2, .045], [-.38, 1.08, 0, .16, .03]], 3, 10), c3); up.box(.05, .06, .03, K, [-.28, 1.045, 0]); // Kamera über dem Einlass
+  const pods = [[.735, .612, .425, .44, .12], [.6, .585, .43, .48, .23], [.33, .545, .42, .5, .32], [0, .525, .4, .5, .34], [-.4, .495, .34, .45, .34], [-.8, .455, .245, .37, .32], [-1.15, .43, .165, .27, .27], [-1.55, .42, .1, .2, .2]];
+  for (const z of [-1, 1]) {
+    const pod = pods.map(([x, y, c, w, h]) => [x, y, z * c, w, h]); g.add(sloft(pod, 2, 16, .62), c1);
+    // Kühleinlass mit vorstehender Oberlippe
+    g.add(loft([[.742, .6, z * .425, .385, .078], [.7, .6, z * .425, .385, .078]], 16, .55), N); g.add(sloft([[.83, .672, z * .425, .3, .012], [.74, .676, z * .425, .43, .024], [.55, .698, z * .425, .46, .03]], 2, 12), c1);
+    for (let i = 0; i < 5; i++) g.box(.014, .01, .16 - i * .012, K, [-.5 - i * .085, .668 - i * .014, z * (.29 - i * .017)]); // Kühlschlitze
+    // Leitwerk vor dem Unterboden: senkrechtes Blatt und drei Lamellen
+    g.add(sheet((u, v) => [mix(1.12, 1.0, u), mix(.07, .36 - .05 * u, v), z * mix(.835, .85, u)], 1, 3), K); g.add(plate([[1.16, .055], [.55, .055], [.55, .075], [1.12, .075]], .13), K, { p: [0, 0, z * .82] });
+    for (let i = 0; i < 3; i++) g.add(sheet((u, v) => [mix(1.0, .52, u), .12 + i * .08 + mix(0, .052, v) + .025 * u, z * (.85 - .13 * u * u)], 4, 1), K);
+    // Unterbodenkante mit 45-Grad-Schlitzen vor dem Hinterrad
+    g.add(plate([[.55, .07], [-1.0, .07], [-1.0, .11], [-.3, .1], [.5, .125]], .012), K, { p: [0, 0, z * .725] }); for (let i = 0; i < 4; i++) g.add(new THREE.BoxGeometry(.16, .035, .01), K, { p: [-.82 - i * .085, .1, z * .655], r: [0, z * .8, 0] });
+    // Heckflügel-Endplatte: oben abgerundet, nach unten schmaler und nach innen gezogen
+    const ez = y => z * (.585 - .028 * smooth(.9, .985, y) - .085 * smooth(.86, .5, y)), ep = (v0, v1, o = 0) => sheet((u, v) => { const t = mix(v0, v1, v), y = mix(.47, .985, t), a = mix(-2.0, -1.87, smooth(0, .6, t)) - .05 * smooth(.9, 1, t), b = mix(-2.2, -2.45, smooth(0, .62, t)); return [mix(a, b, u), y, ez(y) + (o ? z * o : 0) - .004]; }, 4, Math.max(2, Math.round((v1 - v0) * 9)));
+    g.add(ep(0, 1), c1); g.add(ep(.8, 1, .005), c3);
+    g.add(plate([[-1.66, .44], [-1.84, .44], [-2.0, .7], [-2.1, .822], [-1.95, .815], [-1.86, .7]], .018, .004), K, { p: [0, 0, z * .12] }); // zwei Stützen
+    // Querlenker, Druckstrebe, Spurstange
+    const fz = z * .66, rz = z * .58; for (const [a, b, w, h] of [[[2.1, .5, z * .15], [1.8, .52, fz], .035, .01], [[1.4, .53, z * .2], [1.76, .52, fz], .035, .01], [[2.08, .3, z * .13], [1.8, .24, fz], .035, .01], [[1.35, .3, z * .2], [1.76, .24, fz], .035, .01], [[1.7, .56, z * .17], [1.8, .28, fz], .022, .013], [[2.0, .4, z * .14], [1.95, .4, fz], .022, .009],
+      [[-1.2, .5, z * .2], [-1.56, .5, rz], .035, .01], [[-1.95, .46, z * .08], [-1.66, .5, rz], .035, .01], [[-1.2, .26, z * .22], [-1.56, .23, rz], .035, .01], [[-2.0, .27, z * .1], [-1.66, .23, rz], .035, .01], [[-1.45, .56, z * .15], [-1.58, .28, rz], .022, .013], [[-1.62, .36, z * .1], [-1.62, .36, z * .66], .03, .03]]) g.add(rod(a, b, w, h), K);
+    // Bremstrommeln mit Belüftung
+    g.add(new THREE.CylinderGeometry(.2, .215, .1, 14), K, { p: [1.78, .36, z * .635], r: [Math.PI / 2, 0, 0] }).add(new THREE.CylinderGeometry(.2, .215, .1, 14), K, { p: [-1.62, .36, z * .565], r: [Math.PI / 2, 0, 0] }); g.box(.14, .17, .05, N, [1.96, .37, z * .61]);
+    // Spiegel: flach und breit, weit außen
+    up.add(sloft([[.79, .825, z * .56, .19, .035], [.74, .825, z * .56, .24, .07], [.67, .825, z * .56, .245, .075]], 2, 12, .5), K); up.box(.006, .055, .2, '#33454e', [.666, .825, z * .56]); up.add(rod([.74, .79, z * .6], [.7, .69, z * .56], .035, .006), K); up.add(rod([.74, .82, z * .46], [.72, .7, z * .28], .025, .007), K);
+    up.add(sheet((u, v) => [mix(.1, -.12, u), .9 + .045 * v + .012 * u, z * mix(.33, .39, v)], 1, 1), K); // Leitblech an der Halo-Schulter
+  }
+  // Motorabdeckung: hoher Einlass, breit auslaufendes Heck, Finne
+  g.add(sloft([[-.1, .925, 0, .235, .235], [-.3, .895, 0, .3, .36], [-.75, .79, 0, .37, .5], [-1.2, .665, 0, .37, .46], [-1.55, .56, 0, .36, .32], [-1.74, .51, 0, .33, .23]], 3, 16, .68), c1);
+  g.add(sloft([[-.096, .928, 0, .245, .243], [-.3, .895, 0, .309, .368], [-.46, .867, 0, .335, .42]], 2, 16, .68), c3); g.add(loft([[-.09, .945, 0, .165, .165], [-.2, .945, 0, .165, .165]], 16, .8), N); g.box(.02, .16, .012, K, [-.086, .945, 0]);
+  g.add(sloft([[-.55, 1.052, 0, .1, .02], [-.8, 1.028, 0, .15, .03], [-1.2, .9, 0, .16, .03], [-1.6, .713, 0, .14, .026]], 2, 10), c2); g.add(plate([[-.72, 1.04], [-1.1, 1.02], [-1.72, .965], [-1.8, .93], [-1.76, .62], [-1.5, .72], [-1.15, .87]], .012, .003), c2);
+  g.add(new THREE.CylinderGeometry(.062, .062, .12, 14), N, { p: [-1.78, .53, 0], r: [0, 0, Math.PI / 2] });
+  up.add(sloft([[-.17, 1.115, 0, .2, .014], [-.24, 1.12, 0, .3, .035], [-.36, 1.12, 0, .26, .02]], 2, 10), K); up.box(.06, .08, .03, K, [-.26, 1.075, 0]); // Kamera
   // Cockpit: Öffnung, Polster
-  const ov = new THREE.CylinderGeometry(1, 1, .03, 28); g.add(ov, N, { p: [.16, .725, 0], s: [.4, 1, .215] }); g.add(new THREE.TorusGeometry(1, .13, 6, 22), '#1d2024', { p: [.16, .735, 0], r: [Math.PI / 2, 0, 0], s: [.4, .225, .32] }); g.add(sloft([[-.02, .8, 0, .36, .12], [-.14, .83, 0, .34, .17], [-.24, .84, 0, .28, .18]], 2, 14), '#1d2024');
-  // Unterboden, Diffusor
-  const half = [[1.16, .3], [1.0, .56], [.62, .75], [-.2, .78], [-1.02, .77], [-1.14, .56], [-1.75, .52]]; g.add(plate([...half, ...half.map(([x, z]) => [x, -z]).reverse()], .025, .006).rotateX(Math.PI / 2), K, { p: [0, .065, 0] });
-  g.add(new THREE.BoxGeometry(.88, .02, 1.0), K, { p: [-2.08, .2, 0], r: [0, 0, -.31] }); for (const z of [-.5, -.3, -.1, .1, .3, .5]) g.add(plate([[-1.7, .065], [-2.3, .13], [-2.49, .22], [-2.5, .325], [-1.7, .085]], .012), K, { p: [0, 0, z] });
-  g.add(sloft([[-1.9, .4, 0, .2, .2], [-2.3, .37, 0, .13, .14], [-2.6, .36, 0, .1, .1]], 3, 12), K); g.box(.012, .07, .075, '#ff2020', [-2.607, .36, 0]);
-  // Frontflügel: vier Elemente, außen hochgezogen
-  const fw = [[3.06, .125, .25, .1, c1], [2.86, .165, .17, .3, c1], [2.73, .215, .15, .48, c2], [2.62, .275, .13, .66, c2]]; fw.forEach(([x, y, c, a, col], i) => g.add(foil(span(.955, q => [x - .17 * q ** 1.6, y + .03 * (1 - q) * (i ? 0 : 1) - .012 * Math.sin(q * 3.1) + (i ? -.02 * (1 - q) : 0) + .012 * q * i, c * (1 - .16 * q), a - .08 * q], 8), .1, .05), col)); for (const z of [-1, 1]) for (const q of [.34, .62, .85]) g.box(.26, .05, .008, K, [2.72 - .1 * q, .2, z * q], [0, 0, -.42]);
-  // Heckflügel, Träger, untere Flügelchen
-  g.add(foil(span(.525, q => [-2.03, .86 + .035 * q * q, .35, .16], 8), .1, .08), K); for (const y of [.5, .58]) g.add(foil(span(.525, q => [-2.1 - (y - .5), y + .03 * q, .2, .35], 6), .08, .06), K); for (const z of [-.09, .09]) g.add(pipe([[-1.98, .42, z], [-1.94, .7, z], [-1.98, .93, z], [-2.12, .93, z]], .016, 12, 6), K);
+  g.add(new THREE.CylinderGeometry(1, 1, .03, 24), N, { p: [.16, .725, 0], s: [.4, 1, .215] }); g.add(new THREE.TorusGeometry(1, .13, 6, 22), '#1d2024', { p: [.16, .735, 0], r: [Math.PI / 2, 0, 0], s: [.4, .225, .32] }); g.add(sloft([[-.02, .8, 0, .36, .12], [-.1, .84, 0, .34, .2], [-.2, .86, 0, .28, .22]], 2, 14), '#1d2024');
+  // Flacher Unterboden, großer Diffusor
+  const fl = [[1.0, .3], [.92, .7], [.55, .72], [-1.05, .72], [-1.2, .58], [-1.72, .5]]; g.add(plate([...fl, ...fl.map(([x, z]) => [x, -z]).reverse()], .025, .006).rotateX(Math.PI / 2), K, { p: [0, .065, 0] });
+  g.add(new THREE.BoxGeometry(.78, .02, .98), K, { p: [-2.03, .21, 0], r: [0, 0, -.37] }); for (const z of [-.49, -.25, .25, .49]) g.add(plate([[-1.7, .07], [-2.05, .15], [-2.38, .28], [-2.4, .355], [-1.7, .09]], .012), K, { p: [0, 0, z] });
+  g.add(sloft([[-1.7, .4, 0, .24, .24], [-2.1, .4, 0, .15, .16], [-2.5, .4, 0, .1, .11]], 2, 12), K); g.box(.012, .075, .08, '#ff2020', [-2.507, .4, 0]);
+  // Heckflügel: drei Elemente, das oberste ist die bewegliche Klappe
+  g.add(foil(span(.566, () => [-1.87, .805, .25, .1], 4), .1, .08), K); g.add(foil(span(.566, () => [-2.06, .85, .18, .38], 4), .09, .08), K);
   // Halo
-  up.add(pipe([[.8, .69, 0], [.7, .83, 0], [.6, .915, 0]], .03, 8, 8), K); up.add(pipe([[-.24, .83, -.3], [-.05, .89, -.32], [.25, .925, -.27], [.5, .925, -.14], [.61, .92, 0], [.5, .925, .14], [.25, .925, .27], [-.05, .89, .32], [-.24, .83, .3]], .034, 28, 6), K); up.add(pipe([[-.03, .925, -.318], [.25, .961, -.268], [.5, .961, -.138], [.605, .956, 0], [.5, .961, .138], [.25, .961, .268], [-.03, .925, .318]], .011, 18, 4), c2);
-  up.add(new THREE.CylinderGeometry(.13, .13, .02, 16, 1, false), K, { p: [.5, .74, 0], r: [0, 0, 1.25] }); // Lenkrad
-  fp.add(foil(span(.518, () => [.02, 0, .25, 0], 4), .09, .07), c2);
+  up.add(pipe([[.92, .69, 0], [.8, .83, 0], [.66, .915, 0]], .03, 8, 8), K); up.add(pipe([[-.24, .83, -.3], [-.05, .89, -.32], [.25, .925, -.28], [.54, .925, -.16], [.67, .92, 0], [.54, .925, .16], [.25, .925, .28], [-.05, .89, .32], [-.24, .83, .3]], .034, 28, 6), K);
+  up.add(new THREE.CylinderGeometry(.13, .13, .02, 14, 1, false), K, { p: [.5, .74, 0], r: [0, 0, 1.25] }); // Lenkrad
+  fp.add(foil(span(.557, () => [.02, 0, .21, 0], 4), .09, .07), c2);
   // Fernmodell
-  far.add(loft([mono[0], mono[3], mono[5], mono[8]], 8), c1).add(loft([[2.99, .24, 0, .18, .09], [2.62, .283, 0, .26, .18]], 6), c3).add(loft([[-.2, .875, 0, .26, .27], [-.8, .77, 0, .37, .5], [-2.15, .42, 0, .1, .16]], 8), c1).box(3, .04, 1.4, K, [-.4, .07, 0]).box(.62, .02, 1.92, c1, [2.72, .15, 0], [0, 0, -.2]).box(.2, .02, 1.92, c2, [2.55, .28, 0], [0, 0, -.6]).box(.5, .02, 1.04, K, [-2.2, .9, 0], [0, 0, -.16]).box(.26, .02, 1.04, c2, [-2.38, 1.07, 0], [0, 0, -.5]).box(.8, .16, .9, K, [-2.05, .2, 0], [0, 0, -.25]).box(.02, .07, .1, '#ff2020', [-2.61, .36, 0]).box(1.4, .02, .012, c2, [-1.5, .93, 0]);
-  for (const z of [-1, 1]) far.add(loft([[.5, .5, z * .5, .44, .3], [-.3, .45, z * .54, .58, .4], [-1.5, .24, z * .34, .28, .16]], 8), c1).box(.6, .3, .02, c2, [2.68, .2, z * .965]).box(.5, .5, .02, c1, [-2.28, .82, z * .53]).box(.5, .12, .03, c3, [-2.28, 1.05, z * .53]).box(.05, .03, .9, K, [1.8, .42, z * .4]).box(.05, .03, .9, K, [-1.6, .42, z * .35]);
+  far.add(loft([mono[0], mono[2], mono[4], mono[7], mono[9]], 8, .5), c1).add(loft([[2.99, .245, 0, .19, .09], [2.42, .345, 0, .3, .216]], 8, .5), c3).add(loft([[-.1, .925, 0, .235, .235], [-.75, .79, 0, .37, .5], [-1.74, .51, 0, .33, .23]], 8), c1).add(loft([[-.09, .93, 0, .25, .25], [-.44, .87, 0, .34, .42]], 8), c3).box(2.6, .04, 1.4, K, [-.35, .07, 0]).box(.26, .02, 1.28, c1, [2.76, .14, 0], [0, 0, -.2]).box(.18, .02, 1.28, c2, [2.58, .22, 0], [0, 0, -.4]).box(.2, .02, 1.28, K, [2.42, .32, 0], [0, 0, -.6]).box(.4, .025, 1.15, K, [-2.05, .83, 0], [0, 0, -.2]).box(.2, .02, 1.15, c2, [-2.28, .95, 0], [0, 0, -.55]).box(.75, .16, .9, K, [-2.0, .2, 0], [0, 0, -.28]).box(.02, .075, .1, '#ff2020', [-2.51, .4, 0]).box(1, .1, .012, c2, [-1.25, .95, 0], [0, 0, .08]).box(.16, .4, .26, K, [-1.95, .62, 0]);
+  for (const z of [-1, 1]) far.add(loft([[.74, .6, z * .425, .44, .16], [.2, .535, z * .41, .5, .33], [-.8, .455, z * .245, .37, .32], [-1.55, .42, z * .1, .2, .2]], 8), c1).box(.5, .28, .02, c1, [2.45, .22, z * .63]).box(.5, .025, .2, K, [2.45, .08, z * .76]).box(.55, .3, .02, c1, [-2.16, .82, z * .58]).box(.5, .1, .03, c3, [-2.16, .94, z * .58]).box(.05, .03, .9, K, [1.8, .42, z * .4]).box(.05, .03, .9, K, [-1.6, .42, z * .35]).box(.5, .24, .02, K, [.8, .2, z * .8]).box(.08, .06, .22, K, [.72, .825, z * .56]);
   for (const [x, z, w] of WHEELS) far.add(new THREE.CylinderGeometry(.36, .36, w, 12), '#1b1b1c', { p: [x, .36, z], r: [Math.PI / 2, 0, 0] }).add(new THREE.CircleGeometry(.23, 10), '#3c4045', { p: [x, .36, z + Math.sign(z) * (w / 2 + .004)], r: [z < 0 ? Math.PI : 0, 0, 0] });
-  far.add(new THREE.TorusGeometry(.3, .035, 4, 8), K, { p: [.2, .92, 0], r: [Math.PI / 2, 0, 0], s: [1.3, 1, 1] }).add(new THREE.SphereGeometry(.15, 8, 6), c3, { p: [.02, .87, 0] });
+  far.add(new THREE.TorusGeometry(.3, .035, 4, 8), K, { p: [.25, .92, 0], r: [Math.PI / 2, 0, 0], s: [1.35, 1, 1] }).add(new THREE.SphereGeometry(.15, 8, 6), c3, { p: [.02, .87, 0] });
   const r = { body: g.done(), up, flap: fp.done(), far: far.done() }; _car.set(key, r); return r;
 }
 /* Startnummer und Teamname als Aufkleber, der Form der Karosserie angepasst; einmal berechnet, für alle Autos gleich */
@@ -313,7 +336,7 @@ let _dec; function decalGeo(body) {
     const ok = hit.filter(h => h != null).sort((a, b) => a - b), md = ok[ok.length >> 1]; H.forEach((q, i) => { const d = hit[i] == null || Math.abs(hit[i] - md) > .16 ? md : hit[i]; q.addScaledVector(dir, d - .006); p.push(q.x, q.y, q.z); }); for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) { const a = b + j * (n + 1) + i, c = a + n + 1; ix.push(a, a + 1, c, a + 1, c + 1, c); } };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), NU = [0, .5, .5, 1], TX = [0, 0, 1, .5];
   put([1.52, 2, 0], V(0, 0, -.25), V(-.5, .0, 0), V(0, -1, 0), 8, 6, NU);
-  for (const z of [1, -1]) { const d = V(0, 0, -z); put([-.33, .47, z * 2], V(z * .92, z * .06 * 1, 0), V(0, .2, 0), d, 12, 4, TX); put([-2.27, .72, z * 2], V(z * .34, 0, 0), V(0, .17, 0), d, 1, 1, NU); }
+  for (const z of [1, -1]) { const d = V(0, 0, -z); put([-.12, .53, z * 2], V(z * .84, z * .05, 0), V(0, .185, 0), d, 12, 4, TX); put([-2.16, .8, z * 2], V(z * .34, 0, 0), V(0, .17, 0), d, 2, 4, NU); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return _dec = g;
 }
 const _dt = new Map(); function decalTex(num, name, c1, c2) {
@@ -323,6 +346,7 @@ const _dt = new Map(); function decalTex(num, name, c1, c2) {
     let s = 92; do { x.font = `700 ${s}px "Saira Condensed","Arial Narrow",Arial,sans-serif`; s -= 4; } while (s > 26 && x.measureText(name).width > 490); x.fillText(name, 256, 194); });
   _dt.set(k, t); return t;
 }
+let _ct; const contact = () => _ct ||= tex(384, 160, (x, w, h) => { const d = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = (i / w - .5) * 6 + .2, Z = Math.abs((j / h - .5) * 2.5), hw = X > 2.2 ? .7 : X > 1.05 ? .24 : X > -1.2 ? .72 : .5, body = smooth(3.15, 2.75, X) * smooth(-2.65, -2.1, X) * smooth(hw + .2, hw - .16, Z) * (X > 1.05 && X < 2.2 ? .4 : .62); let a = body; for (const [wx, wz, ww] of [WHEELS[1], WHEELS[3]]) { const u = Math.abs(X - wx), v = Math.max(0, Math.abs(Z - wz) - ww / 2 + .02); a = Math.max(a, smooth(.42, .05, u) * smooth(.15, 0, v) * .97); a = 1 - (1 - a) * (1 - .4 * smooth(.62, .2, u) * smooth(.3, .02, v)); } d.data[(j * w + i) * 4 + 3] = a * 255; } x.putImageData(d, 0, 0); });
 const SHM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), LOD = 45; // ab dieser Entfernung reicht das einfache Modell
 function buildCar(c1, c2, helmet, ghost, c3 = c2, num = '', name = '') {
   const G = carGeo(c1, c2, c3), root = new THREE.Group(), near = new THREE.Group(), K = '#15171a'; root.add(near);
@@ -331,16 +355,17 @@ function buildCar(c1, c2, helmet, ghost, c3 = c2, num = '', name = '') {
   // Helm: Schale mit Kinnpartie, dunkles Visier, Streifen
   const hg = new Geo(); hg.p = G.up.p.slice(); hg.n = G.up.n.slice(); hg.c = G.up.c.slice(); hg.r = G.up.r.slice();
   hg.add(sloft([[.175, .85, 0, .1, .1], [.14, .86, 0, .2, .2], [.06, .872, 0, .25, .26], [-.04, .875, 0, .255, .265], [-.12, .87, 0, .2, .21], [-.155, .865, 0, .1, .1]], 3, 16, .9), helmet).add(sloft([[.178, .88, 0, .13, .055], [.15, .884, 0, .212, .08], [.08, .889, 0, .262, .085], [.02, .89, 0, .262, .06]], 3, 14, .85), '#0b0d10').add(sloft([[.12, .982, 0, .05, .01], [.02, 1.005, 0, .06, .012], [-.1, .972, 0, .05, .012]], 3, 8), c1).add(sloft([[.06, .74, 0, .3, .14], [-.12, .75, 0, .34, .16]], 2, 12), c1);
-  const upper = add(hg.done(), mat), flap = add(G.flap, mat); flap.position.set(-2.3, 1.05, 0); flap.rotation.z = -.55;
+  const upper = add(hg.done(), mat), flap = add(G.flap, mat); flap.position.set(-2.215, .925, 0); flap.rotation.z = -.55;
   if (!ghost && num !== '') {
     const dm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c1, c2), transparent: true, depthWrite: false, roughness: .42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), d = new THREE.Mesh(decalGeo(G.body), dm); d.receiveShadow = true; near.add(d);
-    const fm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c2, c1), transparent: true, depthWrite: false, roughness: .42 }), fg = new THREE.PlaneGeometry(.8, .17), q = fg.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) * .5); const f = new THREE.Mesh(fg, fm); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))); f.position.set(-.115, -.036, 0); flap.add(f); // Teamname am Heckflügel, von hinten lesbar
+    const fm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c2, c1), transparent: true, depthWrite: false, roughness: .42 }), fg = new THREE.PlaneGeometry(.86, .165), q = fg.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) * .5); const f = new THREE.Mesh(fg, fm); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))); f.position.set(-.095, -.032, 0); flap.add(f); // Teamname am Heckflügel, von hinten lesbar
   }
   root.userData = { body, upper, flap, near, wheels: [], tyres: {} };
   WHEELS.forEach(([x, z, w], i) => { const piv = new THREE.Group(); piv.position.set(x, .36, z); const m = add(wheelGeo(w, 'M'), tyM, piv); near.add(piv); root.userData.wheels.push({ piv, m, w, front: i < 2 }); });
   if (!ghost) { const f = root.userData.far = new THREE.Mesh(G.far, mat); f.visible = false; root.add(f); /* Schatten wirft immer das einfache Modell, das spart den Großteil der Arbeit */ const s = new THREE.Mesh(G.far, SHM); s.castShadow = true; root.add(s); root.userData.shade = s; }
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.5), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, opacity: ghost ? 0 : .6 }));
-  sh.rotation.x = -Math.PI / 2; sh.position.y = .035; sh.position.x = .2; root.add(sh);
+  // Schatten am Boden: weich unter dem Wagen, kräftig direkt an den Reifen, damit das Auto satt auf der Straße steht
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.5), new THREE.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, opacity: ghost ? 0 : .92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = .012; sh.position.x = .2; root.add(sh);
   return root;
 }
 const TYC = { S: '#ff3b30', M: '#ffd21f', H: '#f4f4f4', I: '#36c25a', W: '#2f8cff' }, _wg = {};
