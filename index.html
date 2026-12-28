@@ -69,7 +69,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .flat #menu .pane{gap:11px;padding-top:12px;width:min(420px,58%)}.flat #menu h1{font-size:34px}
 </style>
 <main id="menu" hidden><div class="pane">
-  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.</p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 28.12.2026, 13:44</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
   <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
   <div class="trk" id="trk"></div>
   <div class="seg" id="o-mode"></div>
@@ -174,7 +174,8 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 #wxdyn{display:flex;gap:10px;align-items:center;background:var(--ink2);border-radius:8px;padding:8px 10px}#wxdyn[hidden],#o-wx[hidden]{display:none}#wxdyn svg{width:30px;height:30px;flex:none}#wxdyn b{display:block;font-size:15px;font-weight:600;line-height:1.25}#wxdyn span{font-size:14px;color:var(--mute)}
 #boxp[hidden]{display:none}#boxp button.tip span::after{content:" ●";color:#54d17a}#rc i.wx{background:#7fd4ff}
 #drs{display:grid;place-items:center;min-width:58px;border-radius:9px;background:rgba(12,24,19,.6);color:#8fa197;font:700 16px "Saira Condensed",sans-serif;pointer-events:none}#drs.on{background:#54d17a;color:#0b2114}
-.flat .seg button{font-size:14px;padding:4px 1px}
+.flat .seg button{font:500 16px "Saira Condensed","Arial Narrow",sans-serif;padding:4px 1px;min-width:0}.flat .seg button[aria-pressed=true]{font-weight:700}
+#o-wx{display:grid;grid-template-columns:1fr 1fr}
 #pad{top:0;height:100%}
 /* Kompakte Tempoanzeige am unteren Rand, damit das Auto in der Außensicht frei bleibt */
 #dash{width:236px;bottom:calc(6px + var(--sab));padding:6px 11px 7px}#rpm{height:6px;margin-bottom:3px}#spd{font-size:28px}#gear{font-size:32px}#dash .m{grid-template-columns:1fr 34px 1fr}#ty{font-size:13px;line-height:1.15}#bat{height:4px;margin-top:4px}
