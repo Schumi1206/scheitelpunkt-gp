@@ -8,7 +8,7 @@ function tempStep(c, dt, use, br, wl) {
   c.eAvg = (c.eAvg ?? .4) + (E - (c.eAvg ?? .4)) * dt / 60; let e = q.o + 58 * (E / EM * q.k - 1); // bei mittlerer Belastung genau im Fenster
   e -= (/[IW]/.test(c.ty) ? 12 * (wl - .6) : 46 * Math.min(1, wl * 1.6)); if (G.w.cloud > .5) e -= 3;
   // Qualifying: Hitze staut sich über mehrere schnelle Runden im Reifenkern. Eine langsame Runde kühlt ihn wieder ab
-  if (G.q && c.me) { c.core = (c.core ?? q.o - 6) + (c.tt - (c.core ?? q.o - 6)) * dt / 50; e += .95 * Math.max(0, c.core - q.o + 2); }
+  if (G.q && c.me) { c.core = (c.core ?? q.o - 6) + (c.tt - (c.core ?? q.o - 6)) * dt / 50; e += 1.25 * Math.max(0, c.core - q.o + 2); }
   c.tt += (clamp(e, 25, 150) - c.tt) * dt / 17;
 }
 const EM = .325; // mittlere Belastung einer normalen Runde
