@@ -45,7 +45,7 @@ const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 
 /* ---------- Einstellungen ---------- */
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
-const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}), { mb: 2 });
+const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}), { mb: 0 });
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('aids', 0)) { Object.assign(O, { as: 0, ab: 0, tc: 0, ln: 0, ag: 0 }); store.set('opt', O); store.set('aids', 1); } // einmalig: alle Fahrhilfen aus, danach gilt die eigene Wahl
 O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = { 120: 125, 85: 90, 55: 62 }[O.ls] || O.ls; if (O.cam !== 0) O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
 const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
@@ -92,7 +92,8 @@ function applyWx(w) {
   sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.98, 1.2, g); /* bei Wolken und Regen heller belichten, damit das Bild gleich hell bleibt */ const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
   m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); m.dryMesh.visible = false; uDry.value = w.dry;
   rain.visible = w.rain > .03; rain.material.opacity = .14 + .3 * w.rain; rain.geometry.setDrawRange(0, 2 * Math.round(1100 * clamp(w.rain * 1.05, .1, 1)));
-  uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; T.refl.visible = w.wet > .12 && eco < 2; if (G.me) uRoadY.value = G.me.o.position.y - .03;
+  uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; if (T.refl.visible = w.wet > .12 && eco < 2) for (const m of T.refl.children) { const b = m.userData.bs ||= (m.geometry.boundingSphere || m.geometry.computeBoundingSphere(), m.geometry.boundingSphere.clone().applyMatrix4(m.matrixWorld)); m.visible = b.center.distanceTo(cam.position) - b.radius < 240; } // weiter weg sind Spiegelbilder unsichtbar
+  if (G.me) uRoadY.value = G.me.o.position.y - .03;
   { const k = w.rain; sky.userData.grey.material.color.setRGB(mix(1, .74, k), mix(1, .77, k), mix(1, .8, k)); scene.fog.color.multiplyScalar(mix(1, .86, k)); }
   // Im Sprühnebel der Vorderleute sinkt die Sicht
   { const p = G.me; let h = 0; if (p && G.on && w.wet > .1) for (const c of G.cars) if (c !== p && !c.pit && !c.gone) { const dx = c.x - p.x, dz = c.z - p.z, f = dx * Math.cos(p.h) + dz * Math.sin(p.h), l = Math.abs(dz * Math.cos(p.h) - dx * Math.sin(p.h)); if (f > 3 && f < 75 && l < 7) h = Math.max(h, (1 - f / 75) * (1 - l / 9) * clamp(c.v / 65, 0, 1) * smooth(.1, .85, w.wet)); } haze += (h - haze) * .06; if (haze > .01) { scene.fog.near = mix(scene.fog.near, 4, haze); scene.fog.far = mix(scene.fog.far, 130, Math.sqrt(haze)); scene.fog.color.lerp(cHz, haze * .6); } }
@@ -156,7 +157,7 @@ function start() {
   flagsReset(); fxReset(); for (const c of G.cars) tempStep(c, 0, 0, 0, G.w.wet);
   if (!race) loadGhost(); else { const b = store.get(recKey()); G.ref = b?.tr || null; G.refS = b?.s || null; } inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  dr.length = 0; haze = 0; $('drops').hidden = true; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = 0; ecoW = 8; wait0 = 0; cut = null; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l2', heavy: 'w2' }[O.wx]}`; // l2, w2: seit der strengeren Nasshaftung, ältere Regenbestzeiten zählen nicht mehr
 /* Wetter für Menü und Rennen festlegen */
@@ -639,7 +640,7 @@ function paintFrame(dt = .016) {
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
     // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
     const gl = rd.getContext(), sm = rd.shadowMap; gl.depthRange(0, .02); sm.autoUpdate = !(ckSh = (ckSh + 1) % 3); /* Schatten im Cockpit nur jedes dritte Bild neu */ rd.render(ck.scene, ck.cam); sm.autoUpdate = true; rd.autoClear = false; gl.depthRange(.02, 1); rd.render(scene, cam); gl.depthRange(0, 1); motion(ck);
-    gl.depthRange(0, .02); sm.autoUpdate = false; ck.cam.layers.set(1); rd.render(ck.scene, ck.cam); ck.cam.layers.set(0); sm.autoUpdate = true; gl.depthRange(0, 1); rd.autoClear = true; ck.fit(SW, SH); }
+    gl.depthRange(0, .02); sm.autoUpdate = false; ck.cam.layers.set(1); rd.render(ck.scene, ck.cam); ck.cam.layers.set(0); dropGL.draw(clamp(drT / DRS, 0, 1)); sm.autoUpdate = true; gl.depthRange(0, 1); rd.autoClear = true; ck.fit(SW, SH); }
   else { rd.render(scene, cam); motion(null); }
 }
 // Tropfen auf dem Visier
@@ -651,18 +652,27 @@ const DROP = (() => {
     b: mk(x => { const g = x.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, 'rgba(26,34,36,.6)'); g.addColorStop(.42, 'rgba(92,110,104,.36)'); g.addColorStop(.62, 'rgba(190,206,214,.42)'); g.addColorStop(1, 'rgba(244,249,251,.72)'); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, .92, 1.08, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.8)'; arc(x, -.32, -.4, .17); })
   };
 })();
-const dr = []; let drT = 0; function drops(dt, p) {
-  const e = $('drops'), r = camMode === 3 ? Math.min(1, G.w.rain * .85 + haze * 1.1 * smooth(.1, .7, G.w.wet)) : 0; if (r < .05 && !dr.length || camMode !== 3) { dr.length = 0; if (!e.hidden) e.hidden = true; return; }
-  e.hidden = false; drT -= dt; if (drT > 0) return; const st = .05; drT = st; const W = 720, H = 340; if (e.width !== W) { e.width = W; e.height = H; } const x = e.getContext('2d'), sp = Math.min(1, p.v / 75); x.clearRect(0, 0, W, H);
+/* Visiertropfen: ein einziger Zeichenaufruf im selben Bild, keine eigene Ebene darüber. Je Tropfen ein Rechteck, große ziehen eine Spur */
+const dropGL = (() => {
+  const N = 380, c = document.createElement('canvas'); c.width = 96; c.height = 48; const x = c.getContext('2d'); x.drawImage(DROP.s, 0, 0); x.drawImage(DROP.b, 48, 0);
+  const map = new THREE.CanvasTexture(c); map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const A = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); A.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aA', A); g.setAttribute('aB', B); g.instanceCount = 0; const U = { map: { value: map }, uB: { value: 0 } };
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
+    // aA = Ort und Bewegung je Schritt, aB = Radius, Deckkraft, Art (0 klein, 1 groß, 2 Spur); uB = Anteil bis zum nächsten Schritt
+    vertexShader: 'attribute vec4 aA, aB; uniform float uB; varying vec2 vQ; varying vec3 vK;\nvoid main() { vec2 p = aA.xy - aA.zw * uB, o = position.xy; vQ = o; vK = vec3( aB.yz, 1. ); if ( aB.z > 1.5 ) { vec2 d = normalize( aA.zw ); float l = length( aA.zw ) * 3.; vK.z = l / aB.x; p += - d * l + d * o.x * ( l + aB.x ) + vec2( - d.y, d.x ) * o.y * aB.x; } else p += o * aB.x; gl_Position = vec4( p.x / 360. - 1., 1. - p.y / 170., 0., 1. ); }',
+    fragmentShader: 'uniform sampler2D map; varying vec2 vQ; varying vec3 vK;\nvoid main() { if ( vK.y > 1.5 ) { vec2 q = vec2( max( 0., abs( vQ.x ) * ( vK.z + 1. ) - vK.z ), vQ.y ); float r = dot( q, q ); if ( r > 1. ) discard; gl_FragColor = vec4( .84, .886, .91, .2 * vK.x * ( 1. - smoothstep( .8, 1., r ) ) ); } else { gl_FragColor = texture2D( map, vec2( ( vQ.x * .49 + .5 + vK.y ) * .5, .5 - vQ.y * .49 ) ); gl_FragColor.a *= vK.x; } }' })); m.frustumCulled = false; const S = new THREE.Scene(); S.add(m);
+  return { S, fill(l) { let n = 0; const put = (d, r, a, k) => { if (n < N) { A.setXYZW(n, d.x, d.y, d.tx, d.ty); B.setXYZW(n++, r, a, k, 0); } }; for (const d of l) { const big = d.r > 2.8; if (big && Math.hypot(d.tx, d.ty) > .7) put(d, d.r * .575, d.a, 2); put(d, d.r * 1.12, d.a, big ? 1 : 0); } g.instanceCount = n; A.needsUpdate = B.needsUpdate = true; }, draw(b) { if (!g.instanceCount) return; U.uB.value = b; rd.render(S, cam); } };
+})();
+const DRS = .05, dr = []; let drT = 0; function drops(dt, p) {
+  const r = camMode === 3 ? Math.min(1, G.w.rain * .85 + haze * 1.1 * smooth(.1, .7, G.w.wet)) : 0; if (r < .05 && !dr.length || camMode !== 3) { if (dr.length) { dr.length = 0; dropGL.fill(dr); } return; }
+  drT -= dt; if (drT > 0) return; const st = DRS, W = 720, H = 340, sp = Math.min(1, p.v / 75); drT = Math.max(0, drT + st);
   // Neue Tropfen: im Regen viele kleine, in der Gischt auch große; das Tempo treibt sie nach außen und oben
   if (r >= .05) for (let i = 0; i < 1 + r * 9; i++) if (dr.length < 26 + 150 * r) { const b = Math.random(); dr.push({ x: Math.random() * W, y: Math.random() * H * (.55 + .45 * Math.random()), r: b < .72 ? 1.3 + Math.random() * 1.8 : 3 + Math.random() * (2.5 + 4.5 * r), a: 1, l: .5 + Math.random() * 1.6, tx: 0, ty: 0 }); }
-  x.lineCap = 'round';
   for (let i = dr.length - 1; i >= 0; i--) {
     const d = dr[i]; d.l -= st; const big = d.r > 2.8; if (d.l < 0) d.a -= st * (big ? 1.1 : 2.4) * (.5 + sp); const cx = (d.x - W / 2) / W, cy = (d.y - H * .56) / H, run = big ? sp * sp * 9 * d.r / 5 : sp * 1.2; const vx = cx * run * 2.6, vy = cy * run * 1.6 + (big ? (1 - sp) * d.r * .35 * Math.random() : 0); d.tx = mix(d.tx, vx, .4); d.ty = mix(d.ty, vy, .4); d.x += d.tx; d.y += d.ty;
-    if (d.a <= 0 || d.x < -14 || d.x > W + 14 || d.y < -14 || d.y > H + 14) { dr.splice(i, 1); continue; }
-    const tl = Math.hypot(d.tx, d.ty); if (big && tl > .7) { x.strokeStyle = `rgba(214,226,232,${.2 * d.a})`; x.lineWidth = d.r * 1.15; x.beginPath(); x.moveTo(d.x, d.y); x.lineTo(d.x - d.tx * 6, d.y - d.ty * 6); x.stroke(); }
-    x.globalAlpha = d.a; const q = d.r * 1.12, m = big ? DROP.b : DROP.s; x.drawImage(m, d.x - q, d.y - q, 2 * q, 2 * q); x.globalAlpha = 1;
+    if (d.a <= 0 || d.x < -14 || d.x > W + 14 || d.y < -14 || d.y > H + 14) dr.splice(i, 1);
   }
+  dropGL.fill(dr);
 }
 /* Annäherungspfeile in der Cockpitsicht: weiß = Auto nahe hinter oder schräg hinter dir, rot = ein Teil des Autos ist auf gleicher Höhe */
 const nearE = [0, 1, 2].map(() => { const i = document.createElement('i'); i.innerHTML = '<svg viewBox="0 0 38 38"><path d="M37 19 6 7l6 12-6 12z"/></svg>'; $('near').append(i); return i; }), nearS = nearE.map(() => ({ a: 0, x: 0, y: 0, w: 0, c: null }));
@@ -704,35 +714,31 @@ function viewMenu(dt) {
 }
 let last = 0, acc = 0, slow = 0, frames = 0;
 // Bildrate: laufende Anzeige und Zusammenfassung fürs ganze Rennen
-let shN = 0, ckSh = 0, low2 = 0, grace = 3, good = 0, need = 2, eco = 0, ecoW = 8, wait0 = 0, cut = null; // Schärfe selbst nachregeln; eco 1 = weniger Gischt und Fernmodelle früher, 2 = zusätzlich ohne Spiegelbilder
-const FP = { n: 0, t: 0, w: 0, c: 0, skip: 0, h: new Uint32Array(500), all: 0, ms: 0 };
-function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all: 0, ms: 0 }); FP.h.fill(0); $('fps').hidden = !O.fps; $('fps').textContent = 'Bildrate wird gemessen'; }
+let shN = 0, ckSh = 0, low2 = 0, grace = 3, good = 0, need = 2, eco = 0, ecoW = 8, cpuW = 0; // Schärfe selbst nachregeln; eco 1 = weniger Gischt und Fernmodelle früher, 2 = zusätzlich ohne Spiegelbilder
+const FP = { n: 0, t: 0, w: 0, c: 0, skip: 0, h: new Uint32Array(500), all: 0, ms: 0, ca: 0 };
+function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all: 0, ms: 0, ca: 0 }); FP.h.fill(0); $('fps').hidden = !O.fps; $('fps').textContent = 'Bildrate wird gemessen'; }
 function fpsAdd(ms, cpu) {
   if (!G.on || !O.fps) return; if (ms > 490 || FP.skip > 0) { FP.skip--; return; } // Start und Unterbrechungen zählen nicht
-  FP.n++; FP.t += ms; FP.w = Math.max(FP.w, ms); FP.c += cpu; FP.h[Math.min(499, ms | 0)]++; FP.all++; FP.ms += ms;
+  FP.n++; FP.t += ms; FP.w = Math.max(FP.w, ms); FP.c += cpu; FP.h[Math.min(499, ms | 0)]++; FP.all++; FP.ms += ms; FP.ca += cpu;
   if (FP.t >= 1000) { $('fps').textContent = `${Math.round(FP.n * 1000 / FP.t)} FPS, tief ${Math.round(1000 / FP.w)}, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}`; FP.n = FP.t = FP.w = FP.c = 0; }
 }
 const sharp = () => Math.round(ratio / Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35) * 100);
 // Durchschnitt und die langsamsten 1 % der Bilder
-function fpsSum() { if (!O.fps || FP.all < 120) return ''; let k = Math.ceil(FP.all / 100), i = 499; while (i > 0 && (k -= FP.h[i]) > 0) i--; return `<p class="fpss">Bildrate: im Schnitt ${Math.round(FP.all * 1000 / FP.ms)} FPS, in den schwächsten Momenten ${Math.round(1000 / (i + .5))} FPS, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}</p>`; }
+function fpsSum() { if (!O.fps || FP.all < 120) return ''; let k = Math.ceil(FP.all / 100), i = 499; while (i > 0 && (k -= FP.h[i]) > 0) i--; return `<p class="fpss">Bildrate: im Schnitt ${Math.round(FP.all * 1000 / FP.ms)} FPS, in den schwächsten Momenten ${Math.round(1000 / (i + .5))} FPS, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}, Rechenzeit ${(FP.ca / FP.all).toFixed(1)}\u00a0ms</p>`; }
 function frame(now) {
   if (!window.__stop) requestAnimationFrame(frame); const raw = now - last; let dt = Math.min(.1, raw / 1000 || .016); last = now; const c0 = performance.now();
   if (G.on && !G.paused) tick(dt); else if (!G.on && T && G.cars[0]) viewMenu(dt); else return;
-  paintFrame(dt); fpsAdd(raw, performance.now() - c0);
+  paintFrame(dt); const cpu = performance.now() - c0; cpuW += cpu; fpsAdd(raw, cpu);
   // Auflösung senken, wenn das Gerät nicht nachkommt
-  if (!G.on) { slow = frames = 0; grace = 3; return; } if (grace > 0) { grace -= dt; return; } // Laderuckler am Start zählen nicht
+  if (!G.on) { slow = frames = cpuW = 0; grace = 3; return; } if (grace > 0) { grace -= dt; cpuW = 0; return; } // Laderuckler am Start zählen nicht
   frames++; slow += dt; if (slow > 2) {
-    /* Ruckelt es zweimal hintereinander (ein einzelner Hänger zählt nicht), fallen zuerst kaum sichtbare Details weg (eco), dann sinkt die Schärfe in kleinen Stufen.
-       Bringt eine Stufe keine höhere Bildrate, liegt es nicht an den Bildpunkten: Die Stufe wird zurückgenommen und eine Weile nicht mehr versucht. */
-    const f = frames / slow, top = Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35), low = top * .74, set = r => { ratio = r; rd.setPixelRatio(r); }; good = f >= 53 ? good + 1 : 0; low2 = f < 46 ? low2 + 1 : 0; if (wait0 > 0) wait0--;
-    if (low2 >= 2 || f < 32) {
-      if (!eco) eco = 1; else if (cut && f < cut.f * 1.04) { set(cut.r); cut = null; wait0 = 15; } else if (wait0) cut = null; else if (eco < 2 && ratio < top * .87 && G.w?.wet > .12) eco = 2;
-      else if (ratio > low + .01) { cut = { r: ratio, f }; set(Math.max(low, ratio * .92)); need = Math.min(5, need + 1); } else if (!shOff && f < 38) { shOff = true; sun.castShadow = false; }
+    /* Ruckelt es, fallen zuerst kaum sichtbare Details weg (eco), dann sinkt die Schärfe in Stufen. Unter 40 FPS sofort, sonst nach zwei schwachen Abschnitten (ein einzelner Hänger zählt nicht).
+       Braucht schon das Rechnen fast die ganze Zeit, hilft weniger Schärfe nicht, dann bleibt sie. */
+    const f = frames / slow, top = Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35), low = top * .7, set = r => { ratio = r; rd.setPixelRatio(r); }, calc = cpuW / slow / 1000 > .7; good = f >= 53 ? good + 1 : 0; low2 = f < 46 ? low2 + 1 : 0; cpuW = 0;
+    if (low2 >= 2 || f < 40) {
+      if (eco < (G.w?.wet > .12 && f < 40 ? 2 : 1)) eco++; else if (calc) { /* Schärfe lassen */ } else if (ratio > low + .01) { set(Math.max(low, ratio * (f < 40 ? .88 : .92))); need = Math.min(5, need + 1); if (eco < 2 && G.w?.wet > .12 && ratio < top * .87) eco = 2; } else if (!shOff && f < 38) { shOff = true; sun.castShadow = false; }
       good = low2 = 0;
-    } else {
-      if (!low2) cut = null;
-      if (good >= need && ratio < top - .01) { set(Math.min(top, ratio / .92)); good = 0; need = Math.max(2, need - .5); } else if (eco && ratio >= top - .01 && good >= ecoW) { eco--; good = 0; ecoW = Math.min(60, ecoW * 2); }
-    }
+    } else if (good >= need && ratio < top - .01) { set(Math.min(top, ratio / .92)); good = 0; need = Math.max(2, need - .5); } else if (eco && ratio >= top - .01 && good >= ecoW) { eco--; good = 0; ecoW = Math.min(60, ecoW * 2); }
     slow = frames = 0;
   }
 }
