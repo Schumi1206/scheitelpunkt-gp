@@ -257,7 +257,7 @@ function advance(c, d) {
   const n = Math.floor(c.dist / L); if (n > c.laps || (n === 0 && a < 0 && c.dist >= 0)) {
     if (a < 0) { c.t0 = G.race ? 0 : G.t; if (c.me) { G.rec = []; G.trace = []; c.inval = false; } return; }
     if (c.rst) { c.rst = false; c.laps = n; c.t0 = G.t; if (c.me) { c.inval = false; G.rec = []; G.trace = []; c.tk = Math.floor(c.dist / 40) - 1; } return; }
-    c.laps = n; const t = G.t - c.t0; c.t0 = G.t; c.lastLap = t; if (!(c.me && c.inval) && (c.best == null || t < c.best)) c.best = t;
+    c.laps = n; const t = G.t - c.t0; c.t0 = G.t; c.lastLap = t; c.lastBad = c.me && c.inval; if (!(c.me && c.inval) && (c.best == null || t < c.best)) c.best = t;
     if (c.me) lapDone(c, t); if (c.me && G.race && needs2(c) && G.w.wet < .2 && n === G.laps - 2 && !c.box) setTimeout(() => { if (G.on && !G.done) rc('bw', 'Pflichtstopp offen', 'Letzte Chance am Ende dieser Runde', 5000); }, 1800); if (n >= G.laps && c.fin == null) { c.fin = G.t; if (c.me) finish(); }
   }
 }
@@ -495,9 +495,9 @@ function hud(dt) {
   const ord = order(), me = ord.indexOf(p);
   $('drs').className = p.drs ? 'on' : '';
   const fu = flagUI(); boxUI(); set('b-rew', `Zurück ${G.rews}`);
-  $('ty').innerHTML = `<span style="color:${TYC[p.ty]}">${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %</span><span>${p.burst != null ? 'Reifenplatzer' : p.dmg > .05 ? `Schaden ${Math.round(p.dmg * 100)} %` : p.dt ? (p.dt.k === 'DT' ? 'Durchfahrt offen' : 'Stop-and-go') : p.pen ? `Strafe ${p.pen} s` : p.warn && hud.f++ % 60 < 14 ? `Strikes ${p.warn}` : `<b style="color:${tempCol(p)}">${tempTxt(p)}</b>`}</span>`;
+  $('ty').innerHTML = `<span style="color:${TYC[p.ty]}">${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %</span><span>${p.burst != null ? 'Reifenplatzer' : !p.dt && performance.now() % 5000 > 2000 ? `<b style="color:${tempCol(p)}">${tempTxt(p)}</b>` : p.dmg > .05 ? `Schaden ${Math.round(p.dmg * 100)} %` : p.dt ? (p.dt.k === 'DT' ? 'Durchfahrt offen' : 'Stop-and-go') : p.pen ? `Strafe ${p.pen} s` : p.warn && hud.f++ % 60 < 14 ? `Strikes ${p.warn}` : `<b style="color:${tempCol(p)}">${tempTxt(p)}</b>`}</span>`;
   [...$('secs').children].forEach((e, i) => e.style.background = ['#476052', '#54d17a', '#ffd21f', '#ff5a1f'][p.secs[i]]);
-  set('ll', fmt(p.lastLap)); set('bl', fmt(G.race ? p.best : G.sessBest ?? p.best));
+  set('ll', fmt(p.lastLap)); $('ll').style.color = p.lastBad ? '#ff8a5c' : ''; set('lll', p.lastBad ? 'Ungültig' : 'Letzte'); set('bl', fmt(G.race ? p.best : G.sessBest ?? p.best));
   if (G.race) { const a = ord[me - 1], b = ord[me + 1], q = a || b; set('dl', a ? 'Vor dir' : 'Hinter dir'); set('dv', q ? (Math.abs(q.dist - p.dist) / Math.max(15, p.v)).toFixed(1) + ' s' : '–'); }
   else { set('dl', 'Zur Bestzeit'); const i = Math.floor((p.dist % T.L) / 40) - 1, r = G.ref?.[i], n = G.trace[i]; set('dv', r != null && n != null && run ? (n - r >= 0 ? '+' : '−') + Math.abs(n - r).toFixed(2) : '–'); }
   if (G.race) {
@@ -549,7 +549,7 @@ let ck, ckKey = '';
 function mkCk() { const k = TEAMS[0].slice(1).join(); if (k === ckKey) return; ckKey = k; ck?.free(); ck = buildCockpit(TEAMS[0][1], TEAMS[0][2], rd, TEAMS[0][3]); $('ckd').replaceChildren(ck.cv); } mkCk();
 function ckData() {
   const p = G.me, i = Math.floor(mod(p.dist, T.L) / 40) - 1, r = G.ref?.[i], n = G.trace[i], has = r != null && n != null && p.dist > 0, d = has ? n - r : 0;
-  return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', tp: tempTxt(p), tpc: tempCol(p), nc: flagUI.k === 'ye' ? '#ffd21f' : flagUI.k === 'rd' ? '#ff4038' : '', note: flagUI.k === 'rd' ? 'ROT' : flagUI.k === 'sc' ? (G.fl.sc?.st === 'vsc' ? 'VSC' : 'SC') : flagUI.k === 'ye' ? 'GELB' : p.burst != null ? 'PLATTEN' : p.dmg > .05 ? 'SCHADEN' : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };
+  return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', tp: tempTxt(p), tpc: tempCol(p), nc: flagUI.k === 'ye' ? '#ffd21f' : flagUI.k === 'rd' ? '#ff4038' : '', note: flagUI.k === 'rd' ? 'ROT' : flagUI.k === 'sc' ? (G.fl.sc?.st === 'vsc' ? 'VSC' : 'SC') : flagUI.k === 'ye' ? 'GELB' : p.burst != null ? 'PLATTEN' : performance.now() % 5000 > 2000 ? '' : p.dmg > .05 ? 'SCHADEN' : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };
 }
 function paintFrame(dt = .016) {
   for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), f = d > (u.far.visible ? LOD - 4 : LOD); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
