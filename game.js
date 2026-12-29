@@ -36,7 +36,9 @@ function nrs() { const own = (k, e) => { const m = /(\d{1,2})\s*$/.exec(nmOwn[k]
 // Drei Buchstaben für die Rangliste aus dem Nachnamen, doppelte Kürzel bekommen eine Ziffer
 function codes() { const used = new Set(), r = NMDEF.map(() => ['', '', '']); for (let k = 0; k < TEAMS.length; k++) for (const e of [1, 2]) { const n = nmOf(k, e), l = [...(n.split(/\s+/).pop().replace(/[^\p{L}\p{N}]/gu, '') || n)].slice(0, 3).join('').toUpperCase(); let c = CODE[n] || l, z = 2; while (used.has(c)) c = [...l].slice(0, 2).join('') + z++; used.add(c); r[k][e] = c; } return r; }
 const TY = { S: { n: 'Soft', g: 1.03, w: .105 }, M: { n: 'Medium', g: 1.005, w: .07 }, H: { n: 'Hart', g: .982, w: .047 }, I: { n: 'Inter', g: 1, w: .06 }, W: { n: 'Wet', g: 1, w: .06 } };
-const tyreGrip = (c, w) => tempGrip(c) * TY[c.ty].g * wetGrip(c.ty, w) * (1 - .17 * c.wear ** 1.7);
+/* Haftung nach Verschleiß: von Anfang an gleichmäßiger Verlust, ab 70 % Verschleiß die Klippe. 25 % → 96,5 %, 50 % → 93 %, 75 % → 89 %, 100 % → 78 % */
+const wearGrip = w => 1 - .14 * w - .89 * Math.max(0, w - .7) ** 2;
+const tyreGrip = (c, w) => tempGrip(c) * TY[c.ty].g * wetGrip(c.ty, w) * wearGrip(c.wear);
 const lw = c => G.w.wet * (1 - DRYK * G.w.dry * (1 - smooth(1.3, 3.2, Math.abs(c.lat - T.val(T.line, c.s))))); // Wasser unter dem Auto: neben der Ideallinie bleibt es länger nass
 const dyn = () => O.mode === 'race' && O.laps > 5;
 const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
@@ -165,7 +167,7 @@ function setWx(go) {
 }
 const wearMul = (ty, w) => ty === 'I' ? (w < .14 ? 2.6 : 1) : ty === 'W' ? (w < .32 ? 2.8 : 1) : w > .2 ? .6 : 1; // Regenreifen überhitzen auf trockener Strecke
 // Zeitverlust eines Reifens gegenüber idealem Grip über die nächsten Sekunden
-function tyreLoss(ty, wear, sec) { let s = 0, w = wear; const wf = G.wearF || 1; for (let t = 0; t < sec; t += 4) { const x = WX.line(WX.at(G.wxa, G.t + t)); w = Math.min(1, w + 4 * TY[ty].w * wf * wearMul(ty, x) * 1.05 / T.prof.time); s += 4 * (1 / Math.sqrt(TY[ty].g * wetGrip(ty, x) * (1 - .17 * w ** 1.7)) - 1); } return s; }
+function tyreLoss(ty, wear, sec) { let s = 0, w = wear; const wf = G.wearF || 1; for (let t = 0; t < sec; t += 4) { const x = WX.line(WX.at(G.wxa, G.t + t)); w = Math.min(1, w + 4 * TY[ty].w * wf * wearMul(ty, x) * 1.05 / T.prof.time); s += 4 * (1 / Math.sqrt(TY[ty].g * wetGrip(ty, x) * wearGrip(w)) - 1); } return s; }
 function bestTyre(sec) { let b = 'M', l = 1e9; for (const t in TY) { const x = tyreLoss(t, 0, sec); if (x < l) { l = x; b = t; } } return b; }
 // Reifenregel wie in der Formel 1: im trockenen Rennen zwei verschiedene Trockenmischungen, sonst Disqualifikation. Wer Inter oder Regenreifen gefahren ist, ist befreit
 const DRY = 'SMH', needs2 = c => !!G.race && !/[IW]/.test(c.used || '') && new Set(c.used || '').size < 2, curLap = c => Math.max(1, Math.ceil(c.dist / T.L));
