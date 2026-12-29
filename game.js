@@ -220,25 +220,39 @@ function stepPlayer(c, dt) {
 /* Streckenlimits wie in der Formel 1 (FIA-Richtlinien 2026):
    Draußen ist, wer mit keinem Rad mehr Strecke oder weiße Linie berührt, Randsteine zählen nicht zur Strecke.
    Die Rundenzeit wird gelöscht und zählt im Rennen als Strike: 3. = schwarz-weiße Flagge, 4. und jeder weitere = 5 s.
-   Kein Strike bei Kontrollverlust, Ausweichen in Runde 1, Berührung oder erfolglosem Überholversuch. Platz gewonnen: zurückgeben oder 10 s. */
+   Gewertet wird nur, wer dadurch Zeit gewinnt. Wer sich verbremst und Zeit verliert, bleibt ohne Strike und die Runde zählt.
+   Kein Strike auch beim Ausweichen in Runde 1 und nach Berührungen. Platz gewonnen: zurückgeben oder 10 s. */
 const WHEEL = [[1.78, .97], [1.78, -.97], [-1.62, .99], [-1.62, -.99]];
 function outside(c, h) { const r = wrapA(c.h - h), C = Math.cos(r), S = Math.sin(r); let lo = 1e9, hi = -1e9; for (const [x, z] of WHEEL) { const l = c.lat + x * S + z * C; lo = Math.min(lo, l); hi = Math.max(hi, l); } return lo > T.hw || hi < -T.hw; }
+/* Zeitvergleich: tA = gebrauchte Zeit, tR = Zeit des Idealtempos für dieselbe Strecke, pace = eigenes übliches Verhältnis der beiden.
+   Damit lässt sich für jeden Ausflug berechnen, ob er Zeit gebracht oder gekostet hat. */
+function paceStep(c, ds, dt) {
+  if (G.state !== 'go' || c.dist <= 0) return; const vr = Math.max(12, T.val(T.prof.v, c.s) * Math.sqrt(tyreGrip(c, lw(c)))); c.tA = (c.tA || 0) + dt; c.tR = (c.tR || 0) + ds / vr;
+  const H = c.tH ||= []; if (!H.length || c.tA - H.at(-1)[0] >= .1) { H.push([c.tA, c.tR]); if (H.length > 24) H.shift(); }
+  if (!c.off && !c.offD && !c.pit && c.v > 15 && !noPass(c)) { const k = Math.min(1, dt / 22); c.eA = mix(c.eA ?? 1.06, 1, k); c.eR = mix(c.eR ?? 1, ds / vr / dt, k); }
+}
+const paceOf = c => clamp((c.eA ?? 1.06) / Math.max(.2, c.eR ?? 1), .86, 1.35);
+const VORT = .1; // ab so vielen Sekunden Gewinn gilt der Ausflug als Vorteil
 function limits(c, h) {
   if (G.state !== 'go') return; const out = outside(c, h), lastC = T.d.corners.at(-1)[0];
-  if (out && !c.off && c.v > 8) { // verlassen
-    c.offD = { t: G.t, lost: false, hit: G.t - (c.hitT ?? -9) < 2, first: G.race && c.dist < T.L * .12, front: G.race ? G.cars.filter(o => { const q = T.rel(o.s - c.s); return o !== c && !o.pit && !o.gone && q > 0 && q < 60; }) : [] };
+  if (out && !c.off && c.v > 8 && !c.offD) { // verlassen: vorläufig ungültig, bis feststeht, ob es ein Vorteil war
+    const b = (c.tH || [])[Math.max(0, (c.tH?.length || 1) - 16)] || [c.tA || 0, c.tR || 0]; // Vergleich beginnt 1,5 s davor, damit spätes Bremsen mitzählt
+    c.offD = { b, end: null, inv: c.inval, nx: c.next, lap: c.laps, hit: G.t - (c.hitT ?? -9) < 2, first: G.race && c.dist < T.L * .12, front: G.race ? G.cars.filter(o => { const q = T.rel(o.s - c.s); return o !== c && !o.pit && !o.gone && !o.out && !o.spin && q > 0 && q < 60; }) : [] };
     if (c.dist > 0) { c.inval = true; const f = c.s / T.L; if (f > lastC - .02 && f < lastC + .06) c.next = true; } // letzte Kurve: auch die nächste Runde
   }
-  if (c.off && c.offD) { if (Math.abs(c.vy) > 4.5) c.offD.lost = true; if (G.t - (c.hitT ?? -9) < .5) c.offD.hit = true; }
-  if (!out && c.off && c.offD) { // zurück auf der Strecke: bewerten
-    const D = c.offD, won = D.front.filter(o => T.rel(o.s - c.s) < -1 && !o.pit); c.offD = null; const del = c.next ? 'Zwei Runden gelöscht' : 'Runde gelöscht';
-    if (!G.race) rc('', c.next ? 'Zwei Runden gelöscht' : 'Runde gelöscht', 'Streckenlimit überschritten');
-    else if (won.length) { G.give = { l: won, t: G.t + 12 }; }
-    else if (D.hit) rc('', 'Kein Strike', 'Berührung mit einem anderen Auto');
-    else if (D.first) rc('', 'Kein Strike', 'Ausweichen in der ersten Kurve');
-    else if (D.lost) rc('', 'Kein Strike', `Kontrollverlust. ${del}`);
-    else if (D.front.some(o => T.rel(o.s - c.s) < 25)) rc('', 'Kein Strike', `Ohne Vorteil. ${del}`);
-    else if (c.strikeLap !== c.laps) { c.strikeLap = c.laps; c.warn++; if (c.warn < 3) rc('', `Strike ${c.warn} von 3`, del); else if (c.warn === 3) { rc('bw', 'Schwarz-weiße Flagge', 'Ab jetzt je 5 s Strafe', 4500); snd.beep(330); } else penalty(c, 5, `Streckenlimits, Verstoß ${c.warn}`); }
+  const D = c.offD; if (D) {
+    if (G.t - (c.hitT ?? -9) < .5) D.hit = true; if (out) D.end = null;
+    else if (D.end == null) { D.end = c.tA; if (!D.won) { const won = D.front.filter(o => T.rel(o.s - c.s) < -1 && !o.pit && !o.out && !o.spin); if (won.length) { D.won = true; G.give = { l: won, t: G.t + 12 }; } } }
+    else if (c.tA - D.end > 1.6 || c.pit) { // Urteil 1,6 s nach der Rückkehr, damit auch Schwung am Kurvenausgang zählt
+      c.offD = null; const gain = paceOf(c) * (c.tR - D.b[1]) - (c.tA - D.b[0]), adv = !D.hit && !D.first && !noPass(c) && !c.pit && gain > VORT; c.lastGain = gain;
+      if (!adv && !D.won) { // kein Vorteil: Runde zählt weiter, kein Strike
+        if (D.lap === c.laps) { c.inval = D.inv; c.next = D.nx; } else { c.inval = false; c.next = false; if (!D.inv) { c.lastBad = false; if (c.lastLap && (c.best == null || c.lastLap < c.best)) c.best = c.lastLap; } }
+        if (gain < -.3) rc('', 'Kein Strike', `${(-gain).toFixed(1).replace('.', ',')} s verloren, Runde zählt`, 1800);
+      } else { const del = D.nx !== c.next && c.next ? 'Zwei Runden gelöscht' : 'Runde gelöscht', g = `Vorteil ${Math.max(0, gain).toFixed(1).replace('.', ',')} s`;
+        if (!G.race) rc('', del, `Neben der Strecke, ${g}`); else if (D.won) { } // Platz gewonnen: zurückgeben, eigene Meldung
+        else if (c.strikeLap !== c.laps) { c.strikeLap = c.laps; c.warn++; if (c.warn < 3) rc('', `Strike ${c.warn} von 3`, `${g}. ${del}`); else if (c.warn === 3) { rc('bw', 'Schwarz-weiße Flagge', 'Ab jetzt je 5 s Strafe', 4500); snd.beep(330); } else penalty(c, 5, `Streckenlimits, Verstoß ${c.warn}`); }
+      }
+    }
   }
   c.off = out;
 }
@@ -249,7 +263,7 @@ function giveBack() {
 }
 // Meldung der Rennleitung
 let rcT = 0; function rc(k, a, b, ms = 2600) { $('msg').className = ''; const e = $('rc'), h = `<i class="${k}"></i><div><b></b><span></span></div>`; if (rc.k !== k) { e.innerHTML = h; rc.k = k; } e.querySelector('b').textContent = a; e.querySelector('span').textContent = b; e.className = 'num ' + k; e.hidden = false; clearTimeout(rcT); rcT = setTimeout(() => e.hidden = true, ms); }
-function follow(c) { const l = T.locate(c.x, c.z, c.s), d = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; advance(c, d); }
+function follow(c) { const l = T.locate(c.x, c.z, c.s), d = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; if (c.me) paceStep(c, d, G.dt); advance(c, d); }
 function advance(c, d) {
   const a = c.dist; c.dist += d; const L = T.L;
   if (c.me) { const k = Math.floor(c.dist / 40); if (k > (c.tk ?? -1) && c.dist > 0) { c.tk = k; const lap = Math.floor(c.dist / L), i = Math.floor((c.dist - lap * L) / 40); G.trace[i] = G.t - c.t0; } }
@@ -473,7 +487,7 @@ function collide() {
   } }
 }
 function step(dt) {
-  G.t += G.state === 'go' ? dt : 0; const p = G.me;
+  G.dt = dt; G.t += G.state === 'go' ? dt : 0; const p = G.me;
   if (G.state === 'lights') {
     G.lt += dt; const n = Math.min(5, Math.floor(G.lt - 1)); if (n > G.lit) { G.lit = n; $('lamps').children[n - 1].className = 'on'; T.lights[n - 1].material.color.set('#ff1424'); snd.beep(420); }
     if (G.lt > 6 + G.hold) { G.state = 'go'; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709'); setTimeout(() => $('lamps').hidden = true, 700); snd.beep(880); G.early = inp.thr > .1; for (const c of G.cars) { c.react = c.me ? 0 : G.t + .16 + Math.random() * .2; } G.go = G.t; }
@@ -486,7 +500,7 @@ function step(dt) {
   G.recT -= dt; if (!G.race && G.recT <= 0) { G.recT = .1; G.rec.push([+c3(p.s), +c3(p.lat), +c3(p.h)]); }
 }
 const c3 = x => x.toFixed(2);
-function rewind() { if (!G.race || G.state !== 'go' || G.me.fin != null) return; if (!G.rews) return msg('Keine Rückblende mehr übrig', 1300); if (G.snaps.length < 8) return; G.rews--; const s = G.snaps[Math.max(0, G.snaps.length - 21)]; G.t = s.t; G.fl = JSON.parse(s.fl); fxReset(); G.snaps.length = Math.max(0, G.snaps.length - 20); G.cars.forEach((c, i) => { const ty = c.ty; const bo = c.burst; const z = s.c[i]; Object.assign(c, z); c.pit = z.pit && { ...z.pit }; c.spin = z.spin && { ...z.spin }; c.e = z.e && { ...z.e }; c.hurt = 0; c.offD = null; c.off = false; G.give = null; c.sec = [...c.sec]; if (ty !== c.ty || bo !== c.burst) setTyre(c.o, c.ty, c.burst); }); camS = null; G.freeze = .7; msg(`5 Sekunden zurück, noch ${G.rews}×`, 1400); }
+function rewind() { if (!G.race || G.state !== 'go' || G.me.fin != null) return; if (!G.rews) return msg('Keine Rückblende mehr übrig', 1300); if (G.snaps.length < 8) return; G.rews--; const s = G.snaps[Math.max(0, G.snaps.length - 21)]; G.t = s.t; G.fl = JSON.parse(s.fl); fxReset(); G.snaps.length = Math.max(0, G.snaps.length - 20); G.cars.forEach((c, i) => { const ty = c.ty; const bo = c.burst; const z = s.c[i]; Object.assign(c, z); c.offD = null; c.tH = []; c.pit = z.pit && { ...z.pit }; c.spin = z.spin && { ...z.spin }; c.e = z.e && { ...z.e }; c.hurt = 0; c.offD = null; c.off = false; G.give = null; c.sec = [...c.sec]; if (ty !== c.ty || bo !== c.burst) setTyre(c.o, c.ty, c.burst); }); camS = null; G.freeze = .7; msg(`5 Sekunden zurück, noch ${G.rews}×`, 1400); }
 const order = () => [...G.cars].sort((a, b) => !!a.out - !!b.out || a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.dist - a.dist);
 function finish() { const p = G.me; if (p.dt) { p.pen += p.dt.k === 'DT' ? 20 : 30; p.dt = null; } msg('Zielflagge', 2500); G.endT = 3.2; }
 function results() {
