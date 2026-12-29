@@ -48,7 +48,9 @@ function soundGraph(A, dest, kind) {
   const lfo = A.createOscillator(), lg = gn(0, kerbA.gain); lfo.type = 'square'; lfo.connect(lg); lfo.start();
   const tg = gn(0, master), t1 = A.createOscillator(), t2 = A.createOscillator(); t1.type = t2.type = 'sine'; t1.connect(tg); const t2g = gn(.45, tg); t2.connect(t2g); t1.start(); t2.start(); live.push(t1, t2, lfo);
   // Nächster Gegner, mit Richtung
-  const op = A.createStereoPanner ? A.createStereoPanner() : gn(1); op.connect(master); op.connect(send); const og = gn(0, op), of = flt('lowpass', 3000, .5, og), os = play(B.on[E.opp || 3], of);
+  const op = A.createStereoPanner ? A.createStereoPanner() : gn(1); op.connect(master); op.connect(send); const og = gn(0, op), ob = flt('lowshelf', 420, .7, og), of2 = flt('lowpass', 6000, .5, ob), of = flt('lowpass', 3000, .5, of2); ob.gain.value = E.data ? 6 : 0;
+  // V8: eigene Schleifen je Drehzahl statt einer einzigen, die hochgezogen wird. Tiefer gestimmt, wie von außen gehört
+  const OV = E.data ? ['on', 'off'].flatMap(k => B[k].map((b, i) => { const g = gn(0, of); return { k, i, g, s: play(b, g) }; })) : null, os = OV ? null : play(B.on[E.opp || 3], of), LOW = .64; let oth = 1;
   const st = { rpm: E.turbo ? 4500 : E.idle, gear: 1, cut: 0, th: 0, pop: 0, shift: -1 };
   const sv = (p, v, t, tc) => p.setTargetAtTime(v, t, tc);
   const pop = (t, a) => { const s = A.createBufferSource(), g = gn(0), b = flt('bandpass', 240 + R() * 420, .9, g); s.buffer = noise; s.connect(b); g.connect(master); g.connect(send); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(.001, t + .05 + R() * .05); s.start(t, R() * 1.5, .12); };
@@ -77,7 +79,9 @@ function soundGraph(A, dest, kind) {
       if (E.data) { // je Bremszone neu gewürfelt: in gut der Hälfte bleibt es ruhig
         if (d.th < .12 && !d.idle && !d.pit) { if (st.zone == null) { st.zone = Math.random() < .45 ? .35 + Math.random() * .65 : 0; st.zt = 0; } st.zt += dt; if (st.zone && st.zt > .12 && st.zt < 1.7 && st.rpm > 9800 && t > (st.nb || 0) && Math.random() < dt * 2.6 * st.zone) bang(t, .55 + Math.random() * .6); } else if (d.th > .5 && st.blip <= 0) st.zone = null;
       } else if (d.th < .12 && !d.idle && st.rpm > E.pop && !d.pit && (st.pop -= dt) < 0) { pop(t, .1 + R() * .26); st.pop = .04 + R() * .22; }
-      const o = d.opp; if (o) { const a = 1 / (1 + (o.d / 9) ** 1.6); sv(og.gain, a * .5, t, .06); sv(of.frequency, 1100 + a * 5200, t, .06); sv(os.playbackRate, clamp(rpmAt(E, o.q) / RR[E.opp || 3] * (1 - o.dv / 340), .4, 1.5), t, .04); if (op.pan) sv(op.pan, clamp(o.side, -.85, .85), t, .06); } else sv(og.gain, 0, t, .1);
+      const o = d.opp; if (o) { const a = 1 / (1 + (o.d / 9) ** 1.6); sv(og.gain, a * (OV ? .6 : .5), t, .06); if (OV) { const w = clamp(rpmAt(E, o.q) * LOW, RR[0], RR.at(-1)), dop = clamp(1 - o.dv / 340, .75, 1.3); let i = 0; while (i < RR.length - 2 && w > RR[i + 1]) i++; const f = clamp((w - RR[i]) / (RR[i + 1] - RR[i]), 0, 1); oth += ((o.off ? .15 : 1) - oth) * Math.min(1, dt * 14);
+        for (const v of OV) { const m = v.i === i ? Math.cos(f * Math.PI / 2) : v.i === i + 1 ? Math.sin(f * Math.PI / 2) : 0; sv(v.g.gain, m * Math.sqrt(v.k === 'on' ? oth : 1 - oth), t, .03); sv(v.s.playbackRate, w / RR[v.i] * dop, t, .03); } { const f = 420 + a * 750; sv(of.frequency, f, t, .06); sv(of2.frequency, f * 1.25, t, .06); } }
+        else { sv(of.frequency, 1100 + a * 5200, t, .06); sv(os.playbackRate, clamp(rpmAt(E, o.q) / RR[E.opp || 3] * (1 - o.dv / 340), .4, 1.5), t, .04); } if (op.pan) sv(op.pan, clamp(o.side, -.85, .85), t, .06); } else sv(og.gain, 0, t, .1);
     }
   };
 }
@@ -115,7 +119,7 @@ function makeSound(O, G, inp, GEAR, rpmOf, getCam) {
     // Zustand des Autos in Klangwerte übersetzen
     state(p) {
       let o = null, bd = 90; for (const c of G.cars) if (c !== p && !c.gone) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; o = c; } }
-      const C = Math.cos(p.h), Z = Math.sin(p.h), opp = o && G.state === 'go' ? { d: bd, q: rpmOf(o.v), dv: ((o.v * Math.cos(o.h) - p.v * C) * (o.x - p.x) + (o.v * Math.sin(o.h) - p.v * Z) * (o.z - p.z)) / Math.max(1, bd), side: (-(o.x - p.x) * Z + (o.z - p.z) * C) / Math.max(4, bd) } : null;
+      const C = Math.cos(p.h), Z = Math.sin(p.h), opp = o && G.state === 'go' ? { d: bd, q: rpmOf(o.v), off: (o.ax || 0) < -3, dv: ((o.v * Math.cos(o.h) - p.v * C) * (o.x - p.x) + (o.v * Math.sin(o.h) - p.v * Z) * (o.z - p.z)) / Math.max(1, bd), side: (-(o.x - p.x) * Z + (o.z - p.z) * C) / Math.max(4, bd) } : null;
       return { gears: GEAR, v: p.v, th: p.pit && p.pit.st !== 'man' ? (p.pit.st === 'stop' ? 0 : .35) : p.fin != null ? .4 : inp.thr * (inp.brk > .1 ? 0 : 1), br: p.br || 0, slide: p.slide || 0, sf: p.sf, pit: !!p.pit && p.pit.st !== 'man', idle: G.state === 'lights' || p.v < 3, cockpit: getCam() === 3, rain: G.w?.rain, wet: G.w?.wet, opp };
     },
     update(p) {

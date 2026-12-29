@@ -17,11 +17,12 @@ function retire(c, why) {
   if (c.out || c.pit || c.me) return; const i = Math.round(c.s / T.ds) % T.N, sd = -T.pit.side, B = (sd > 0 ? T.bR : T.bL)[i], bad = Math.random() < .6;
   c.out = why; c.outAt = G.t; c.outT = 0; c.box = null; c.spin = null; c.e = null; c.bad = bad; c.outL = sd * (bad ? T.hw - .7 : Math.min(T.hw + 4.2, B - 1.5)); rc('bw', `${c.code} fällt aus`, why, 3200);
 }
+const safe = c => !!c.out && !c.bad && c.outT > 18; // steht neben der Strecke und ist abgesichert: kein Gelb mehr
 function outStep(c, dt) {
   const l0 = c.lat0 ?? c.lat; c.v = Math.max(0, c.v - (c.spin ? 14 : 6.5) * dt); c.ax = -6; c.br = 0; c.drs = false; c.lat += clamp((c.outL - c.lat) * 1.2, -3.2, 3.2) * dt * Math.min(1, c.v / 12);
-  const ds = c.v * dt; c.s = mod(c.s + ds, T.L); advance(c, ds); if (c.v > .05) { place(c, l0, dt); if (c.yaw) c.h = wrapA(c.h + c.yaw); } c.lat0 = c.lat; c.ay = 0; if (c.v < 22) { warnAt(c, 2); if (c.v < 3) { if (!c.outT) neutralise(c); c.outT += dt; } }
+  const ds = c.v * dt; c.s = mod(c.s + ds, T.L); advance(c, ds); if (c.v > .05) { place(c, l0, dt); if (c.yaw) c.h = wrapA(c.h + c.yaw); } c.lat0 = c.lat; c.ay = 0; if (c.v < 22) { if (!safe(c)) warnAt(c, 2); if (c.v < 3) { if (!c.outT) neutralise(c); c.outT += dt; } }
   // Bergung: unter dem Safety-Car zügig, sonst sobald gerade niemand vorbeikommt
-  if (c.outT > (G.fl.sc ? 24 : 30) && !G.cars.some(o => o !== c && !o.gone && !o.out && Math.abs(T.rel(o.s - c.s)) < 90)) { c.gone = true; c.v = 0; }
+  if (c.outT > 45 && Math.abs(T.rel(c.s - G.me.s)) > 160 || c.outT > (G.fl.sc ? 24 : 30) && !G.cars.some(o => o !== c && !o.gone && !o.out && Math.abs(T.rel(o.s - c.s)) < 90)) { c.gone = true; c.v = 0; }
 }
 /* Wie schwer ist der Vorfall? Auto auf der Strecke: Safety-Car. Auto daneben: meist virtuelles Safety-Car. Massenunfall oder blockierte Strecke: rote Flagge */
 function neutralise(c) {
@@ -94,7 +95,7 @@ const ahead400 = p => G.cars.map((o, i) => { const q = T.rel(o.s - p.s); return 
 function stepFlags(dt) {
   const F = G.fl; if (!F || !G.race) return; penaltyWatch(); blueFlag(dt);
   for (const c of G.cars) if (c.fail && c.dist > c.fail && !c.pit && c.fin == null && !c.out) { c.fail = null; retire(c, ['Motorschaden', 'Getriebeschaden', 'Hydraulikdefekt', 'Elektronikproblem'][Math.random() * 4 | 0]); }
-  F.y = F.y.filter(y => { const c = G.cars[y.i]; y.s = c.s; if (c.gone || !c.out && !c.spin && c.v > 14) y.e += dt; else y.e = 0; return y.e < 1.6; });
+  F.y = F.y.filter(y => { const c = G.cars[y.i]; y.s = c.s; y.a = (y.a || 0) + dt; if (c.gone || c.pit || safe(c) || !c.out && y.a > 25) return false; if ( !c.out && !c.spin && c.v > 14) y.e += dt; else y.e = 0; return y.e < 1.6; });
   const S = F.sc, p = G.me; if (S) {
     S.t += dt; const L = leaderCar(), w = T.pit.way;
     if (S.st === 'red') { if (S.t > 6.5) redStop(); return; }
@@ -136,4 +137,4 @@ function scView() {
   const S = G.on && G.fl?.sc, on = S && /lead|in|pit/.test(S.st) && !(S.st === 'pit' && S.d >= T.pit.way.len * .6); if (!on) { if (_sc) _sc.visible = false; return; } const m = scModel(), q = S.st === 'pit' ? T.way(S.d) : T.at(S.s, S.lat), sl = S.st === 'pit' ? q.sl || 0 : T.val(T.slope, S.s); m.visible = true; m.position.set(q.x, q.y + .03, q.z); m.rotation.order = 'YZX'; m.rotation.set(0, -q.h, Math.atan(sl)); const b = performance.now() * .006 % 2; m.userData.l.forEach((l, i) => l.visible = S.st === 'lead' && (b < 1) === (i === 0));
 }
 // Balken am oberen Bildrand und Zeile in der Rangliste
-function flagUI() { const p = G.me, S = G.race && G.fl?.sc, y = G.race && p.fin == null && !p.pit ? yellowAt(p.s) : 0, k = S && scOn(p) ? S.st === 'red' ? 'rd' : 'sc' : G.race && G.fl.gr > G.t ? 'gr' : y ? 'ye' : ''; if (flagUI.k !== k) { flagUI.k = k; $('flag').className = k; } return k === 'rd' ? 'Rote Flagge' : k === 'gr' ? 'Grüne Flagge' : k === 'sc' ? S.st === 'vsc' ? S.end ? 'VSC endet' : 'Virtuelles SC' : S.st === 'in' || S.open ? 'Safety-Car kommt rein' : 'Safety-Car' : y ? y > 1 ? 'Doppelt Gelb' : 'Gelbe Flagge' : G.race && G.fl.y.length ? 'Gelb voraus' : ''; }
+function flagUI() { const p = G.me, S = G.race && G.fl?.sc, y = G.race && p.fin == null && !p.pit ? yellowAt(p.s) : 0, k = S && scOn(p) ? S.st === 'red' ? 'rd' : 'sc' : G.race && G.fl.gr > G.t ? 'gr' : y ? 'ye' : ''; if (flagUI.k !== k) { flagUI.k = k; $('flag').className = k; } return k === 'rd' ? 'Rote Flagge' : k === 'gr' ? 'Grüne Flagge' : k === 'sc' ? S.st === 'vsc' ? S.end ? 'VSC endet' : 'Virtuelles SC' : S.st === 'in' || S.open ? 'Safety-Car kommt rein' : 'Safety-Car' : y ? y > 1 ? 'Doppelt Gelb' : 'Gelbe Flagge' : G.race && p.fin == null && !p.pit && G.fl.y.some(y => { const q = T.rel(y.s - p.s); return q > 0 && q < 900; }) ? 'Gelb voraus' : ''; }

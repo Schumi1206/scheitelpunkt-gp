@@ -79,7 +79,7 @@ let haze = 0; const cHz = new THREE.Color('#aab3b8');
 function applyWx(w) {
   const g = clamp(w.cloud * .72 + w.rain * .35 - .06, 0, 1), m = T.mats, n = smooth(.02, .5, w.wet); sky.userData.grey.material.opacity = g; for (const s of sky.children) if (s.isSprite) { if (s.userData.sun) { s.material.opacity = Math.max(0, 1 - g * 1.5); s.visible = g < .66; continue; } s.material.color.copy(cS[0]).lerp(cS[1], g * .6); s.material.opacity = .9 * (1 - smooth(.35, .95, g) * .75); }
   scene.fog.color.copy(cF[0]).lerp(cF[1], Math.min(1, g * 1.2)).lerp(cF[2], w.rain * .5); scene.fog.near = mix(mix(180, 160, g), 40, w.rain); scene.fog.far = mix(mix(3900, 3200, g), 1150, w.rain);
-  sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.86, .88, g); const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
+  sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.93, 1.12, g); /* bei Wolken und Regen heller belichten, damit das Bild gleich hell bleibt */ const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
   m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); m.dryMesh.visible = false; uDry.value = w.dry;
   rain.visible = w.rain > .03; rain.material.opacity = .14 + .3 * w.rain; rain.geometry.setDrawRange(0, 2 * Math.round(1100 * clamp(w.rain * 1.05, .1, 1)));
   uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; T.refl.visible = w.wet > .12; if (G.me) uRoadY.value = G.me.o.position.y - .03;
@@ -146,7 +146,7 @@ function start() {
   flagsReset(); fxReset(); for (const c of G.cars) tempStep(c, 0, 0, 0, G.w.wet);
   if (!race) loadGhost(); inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  dr.length = 0; haze = 0; $('drops').hidden = true; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l', heavy: 'w' }[O.wx]}`;
 /* Wetter für Menü und Rennen festlegen */
@@ -541,7 +541,7 @@ function hud(dt) {
     const l = $('lamps'); if (SW >= SH && !l.hidden) y = Math.max(y, l.offsetTop + l.offsetHeight + 6);
     y = Math.round(Math.min(y, SH - 48)); if (!(Math.abs((hud.y ?? -99) - y) < 3)) { hud.y = y; $('hud').style.setProperty('--my', y + 'px'); } }
   const cf = p.s / T.L, cn = T.d.corners.find(([f]) => cf > f - .035 && cf < f + .02); set('cn', cn ? cn[1] : '');
-  const x = $('map').getContext('2d'); x.clearRect(0, 0, 344, 256); x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,24,19,.85)'; x.lineWidth = 13; x.stroke(T.path); x.strokeStyle = '#f5f4ee'; x.lineWidth = 5; x.stroke(T.path); x.strokeStyle = '#7fd4ff'; x.lineWidth = 2.5; x.stroke(T.pitPath); { const S = G.race && G.fl.sc; if (S && /lead|in/.test(S.st)) dot(x, T.at(S.s, S.lat), '#ff8a14', 9); } for (const c of [...G.cars].reverse()) if (c !== p && !c.gone) dot(x, c, c.col, 7); dot(x, p, '#ffd21f', 10);
+  const x = $('map').getContext('2d'); x.clearRect(0, 0, 344, 256); x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,24,19,.85)'; x.lineWidth = 13; x.stroke(T.path); x.strokeStyle = '#f5f4ee'; x.lineWidth = 5; x.stroke(T.path); if (G.race && G.fl.y.length) { x.strokeStyle = '#ffd21f'; x.lineWidth = 11; x.lineCap = 'round'; for (const y of G.fl.y) { x.beginPath(); for (let q = -260; q <= 40; q += 20) x.lineTo(...mp(...(a => [a.x, a.z])(T.at(y.s + q, 0)))); x.stroke(); } x.lineCap = 'butt'; } x.strokeStyle = '#7fd4ff'; x.lineWidth = 2.5; x.stroke(T.pitPath); { const S = G.race && G.fl.sc; if (S && /lead|in/.test(S.st)) dot(x, T.at(S.s, S.lat), '#ff8a14', 9); } for (const c of [...G.cars].reverse()) if (c !== p && !c.gone) dot(x, c, c.col, 7); { const [a, b] = mp(p.x, p.z), C = Math.cos(p.h), S = Math.sin(p.h), q = (f, l) => [a + C * f - S * l, b + S * f + C * l]; x.beginPath(); x.moveTo(...q(17, 0)); x.lineTo(...q(-11, -11)); x.lineTo(...q(-6, 0)); x.lineTo(...q(-11, 11)); x.closePath(); x.lineWidth = 6; x.strokeStyle = '#10211b'; x.stroke(); x.fillStyle = '#ffd21f'; x.fill(); } // eigenes Auto: Dreieck in Fahrtrichtung
 }
 function dot(x, c, f, r) { const [a, b] = mp(c.x, c.z); x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = f; x.fill(); x.lineWidth = 3; x.strokeStyle = '#10211b'; x.stroke(); }
 
@@ -598,7 +598,7 @@ const dr = []; let drT = 0; function drops(dt, p) {
   const e = $('drops'), r = camMode === 3 ? Math.min(1, G.w.rain * .85 + haze * 1.1 * smooth(.1, .7, G.w.wet)) : 0; if (r < .05 && !dr.length || camMode !== 3) { dr.length = 0; if (!e.hidden) e.hidden = true; return; }
   e.hidden = false; drT -= dt; if (drT > 0) return; const st = .05; drT = st; const W = 720, H = 340; if (e.width !== W) { e.width = W; e.height = H; } const x = e.getContext('2d'), sp = Math.min(1, p.v / 75); x.clearRect(0, 0, W, H);
   // Neue Tropfen: im Regen viele kleine, in der Gischt auch große; das Tempo treibt sie nach außen und oben
-  for (let i = 0; i < 1 + r * 9; i++) if (dr.length < 26 + 150 * r) { const b = Math.random(); dr.push({ x: Math.random() * W, y: Math.random() * H * (.55 + .45 * Math.random()), r: b < .72 ? 1.3 + Math.random() * 1.8 : 3 + Math.random() * (2.5 + 4.5 * r), a: 1, l: .5 + Math.random() * 1.6, tx: 0, ty: 0 }); }
+  if (r >= .05) for (let i = 0; i < 1 + r * 9; i++) if (dr.length < 26 + 150 * r) { const b = Math.random(); dr.push({ x: Math.random() * W, y: Math.random() * H * (.55 + .45 * Math.random()), r: b < .72 ? 1.3 + Math.random() * 1.8 : 3 + Math.random() * (2.5 + 4.5 * r), a: 1, l: .5 + Math.random() * 1.6, tx: 0, ty: 0 }); }
   x.lineCap = 'round';
   for (let i = dr.length - 1; i >= 0; i--) {
     const d = dr[i]; d.l -= st; const big = d.r > 2.8; if (d.l < 0) d.a -= st * (big ? 1.1 : 2.4) * (.5 + sp); const cx = (d.x - W / 2) / W, cy = (d.y - H * .56) / H, run = big ? sp * sp * 9 * d.r / 5 : sp * 1.2; const vx = cx * run * 2.6, vy = cy * run * 1.6 + (big ? (1 - sp) * d.r * .35 * Math.random() : 0); d.tx = mix(d.tx, vx, .4); d.ty = mix(d.ty, vy, .4); d.x += d.tx; d.y += d.ty;
