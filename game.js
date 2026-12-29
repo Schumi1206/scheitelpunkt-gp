@@ -162,7 +162,9 @@ const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: '
 /* Wetter für Menü und Rennen festlegen */
 const lapSec = () => T.prof.time / PACE[O.ai] ** .5 * 1.03;
 function setWx(go) {
-  if (dyn()) { if (!G.plan || G.plan.laps !== O.laps || go && G.plan.used) G.plan = WX.plan(O.laps, lapSec(), go && G.plan ? (G.plan.k === 'nass' ? 'nass' : 'trocken') : null); if (go) G.plan.used = true; G.wxa = WX.simulate(G.plan, O.laps * lapSec() * 1.35 + 240); } else G.wxa = WX.fixed[O.wx];
+  if (dyn()) { if (!G.plan || G.plan.laps !== O.laps || go && G.plan.used) { const re = go && G.plan?.used; G.plan = WX.plan(O.laps, lapSec(), go && G.plan && !re ? (G.plan.start === 'heavy' ? 'nass' : 'trocken') : null, store.get('wxk', [])); if (re) O.ty = G.plan.start === 'heavy' ? 'W' : 'SMH'.includes(O.ty) ? O.ty : 'M'; }
+    if (go) { G.plan.used = true; store.set('wxk', [G.plan.k, ...store.get('wxk', [])].slice(0, 3)); } // die letzten drei Verläufe kommen nicht gleich wieder
+    G.wxa = WX.simulate(G.plan, O.laps * lapSec() * 1.35 + 240); } else G.wxa = WX.fixed[O.wx];
   G.w = WX.at(G.wxa, 0); G.cls = WX.cls(G.w); G.wetLap = G.w.wet; G.said = null; applyWx(G.w);
 }
 const wearMul = (ty, w) => ty === 'I' ? (w < .14 ? 2.6 : 1) : ty === 'W' ? (w < .32 ? 2.8 : 1) : w > .2 ? .6 : 1; // Regenreifen überhitzen auf trockener Strecke
@@ -725,7 +727,7 @@ function sndInfo() {
 snd.info = sndInfo;
 function segs() {
   for (const k in SEG) { const e = $('o-' + k); e.innerHTML = SEG[k].map(([v, n]) => `<button aria-pressed="${O[k] === v}">${n}</button>`).join(''); [...e.children].forEach((b, i) => b.onclick = () => { O[k] = SEG[k][i][0]; if (k === 'wx' || k === 'laps' || k === 'mode') { if (k === 'laps') G.plan = null; setWx(); O.ty = G.w.wet > .6 ? 'W' : G.w.wet > .2 ? 'I' : 'SMH'.includes(O.ty) ? O.ty : 'M'; setTyre(G.cars[0].o, O.ty); cards(); } store.set('opt', O); segs(); if (k === 'snd') { O.snd ? snd.test() : snd.quiet(); sndInfo(); setTimeout(sndInfo, 1700); } if (k === 'ty') setTyre(G.cars[0].o, O.ty); }); }
-  $('o-wx').hidden = dyn(); $('wxdyn').hidden = !dyn(); if (dyn() && G.plan) { $('wxdyn').innerHTML = WX.icon(G.plan.start) + '<div><b></b><span></span></div>'; $('wxdyn').querySelector('b').textContent = `Wechselhaft, Start: ${WX.names[G.plan.start].toLowerCase()}`; $('wxdyn').querySelector('span').textContent = G.plan.k === 'nass' ? 'Trocknet im Rennen ab' : `Regenrisiko ${G.plan.risk} %`; }
+  $('o-wx').hidden = dyn(); $('wxdyn').hidden = !dyn(); if (dyn() && G.plan) { $('wxdyn').innerHTML = WX.icon(G.plan.start) + '<div><b></b><span></span></div>'; $('wxdyn').querySelector('b').textContent = `Wechselhaft, Start: ${WX.names[G.plan.start].toLowerCase()}`; $('wxdyn').querySelector('span').textContent = G.plan.start === 'heavy' ? 'Trocknet im Rennen ab' : `Regenrisiko ${G.plan.risk} %`; }
   document.querySelectorAll('.race').forEach(e => e.hidden = O.mode !== 'race'); document.querySelectorAll('.tonly').forEach(e => e.hidden = !TOUCH); $('go').textContent = O.mode === 'race' ? 'Rennen starten' : 'Zeitfahren starten';
 }
 function cards() {

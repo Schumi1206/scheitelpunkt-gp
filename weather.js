@@ -6,18 +6,32 @@ const WX = {
   fixed: { sun: { rain: 0, cloud: .08, wet: 0, dry: 1 }, cloud: { rain: 0, cloud: .85, wet: 0, dry: 1 }, light: { rain: .45, cloud: .9, wet: .5, dry: 0 }, heavy: { rain: 1, cloud: 1, wet: .95, dry: 0 } },
   cls: w => w.rain > .68 ? 'heavy' : w.rain > .1 ? 'light' : w.cloud > .5 ? 'cloud' : 'sun',
   track: w => w < .05 ? 'trocken' : w < .22 ? 'feucht' : w < .6 ? 'nass' : 'sehr nass',
-  // Verlauf für ein dynamisches Rennen. lap = Sekunden pro Runde
-  plan(laps, lap, start) {
-    const r = Math.random, pick = () => { const x = r(); return laps >= 15 ? (x < .3 ? 'schauer' : x < .55 ? 'zwei' : x < .75 ? 'front' : x < .9 ? 'nass' : 'niesel') : x < .45 ? 'schauer' : x < .68 ? 'front' : x < .87 ? 'nass' : 'niesel'; };
-    let k = pick(); while (start === 'nass' && k !== 'nass' || start === 'trocken' && k === 'nass') k = pick(); const L = laps, E = [], ev = (l, rain, cloud) => E.push({ t: l * lap, rain, cloud }), S = r() < .5 ? 'sun' : 'cloud';
-    // Regen dauert so lange, dass sich der Wechsel auf Inter oder Regenreifen und zurück auszahlt. Nur Niesel bleibt so schwach, dass Slicks reichen
-    const shower = (l, len, h) => { ev(l - 1.2, 0, .9); ev(l, h, 1); ev(l + len, 0, .6); ev(l + len + 1.5, 0, .15); }, hard = p => r() < p ? 1 : .42 + r() * .16;
-    if (k === 'schauer') shower(L * (.16 + r() * .16), clamp(L * (.38 + r() * .14), 3.8, 7), hard(.5));
-    if (k === 'zwei') { shower(L * (.1 + r() * .08), 4 + r() * 1.6, hard(.45)); shower(L * (.56 + r() * .08), 4 + r() * 2, hard(.5)); }
-    if (k === 'front') { const a = L * (.25 + r() * .22); ev(a - 1.2, 0, .9); ev(a, .45, 1); ev(a + 2 + r() * 1.5, 1, 1); if (L >= 15) ev(a + 7 + r() * 2, 0, .5); }
-    if (k === 'nass') { const a = L * (.16 + r() * .1); ev(a, .45, .9); ev(a + 1.5 + r(), 0, .6); ev(a + 4, 0, .15); }
-    if (k === 'niesel') { const a = L * (.25 + r() * .3); ev(a - 1, 0, .85); ev(a, .12, .95); ev(a + 1.5 + r() * 1.5, 0, .7); }
-    return { k, laps, lap, start: k === 'nass' ? 'heavy' : k === 'niesel' ? 'cloud' : S, ev: E, risk: { schauer: 80, zwei: 90, front: 80, nass: 100, niesel: 40 }[k] };
+  /* Verlauf für ein dynamisches Rennen. lap = Sekunden pro Runde, last = zuletzt gefahrene Verläufe, die nicht gleich wiederkommen.
+     Regen dauert mindestens so lange, dass sich der Wechsel auf Inter oder Regenreifen und zurück auszahlt (rund 3 nasse Runden),
+     endet aber meist früh genug für einen Schlussabschnitt auf Slicks. Nur Niesel bleibt so schwach, dass Slicks reichen. */
+  kinds: {
+    kurz: { schauer: 30, steigend: 18, fallend: 16, front: 9, nass: 16, niesel: 11 },
+    lang: { schauer: 9, lang: 17, zweikurz: 17, zweilang: 15, gemischt: 17, front: 8, nass: 6, nassneu: 7, niesel: 4 },
+  },
+  plan(laps, lap, start, last = []) {
+    const r = Math.random, L = laps, u = (a, b) => a + r() * (b - a), wetS = k => k.startsWith('nass'), T0 = WX.kinds[L >= 15 ? 'lang' : 'kurz'];
+    let P = Object.entries(T0).filter(([k]) => start === 'nass' ? wetS(k) : start === 'trocken' ? !wetS(k) : true); const N = P.filter(([k]) => !last.includes(k)); if (N.length) P = N;
+    let x = r() * P.reduce((a, p) => a + p[1], 0), k = P.at(-1)[0]; for (const [n, w] of P) { x -= w; if (x <= 0) { k = n; break; } }
+    const E = [], ev = (l, rain, cloud) => E.push({ t: l * lap, rain, cloud });
+    // Ein Regen ab Runde l über len Runden, Stärke von h1 nach h2. Danach klart es auf oder bleibt bewölkt
+    const wet = (l, len, h1, h2 = h1) => { ev(Math.max(0, l - u(.8, 1.6)), 0, .9); ev(l, h1, 1); if (h2 !== h1) ev(l + len * u(.4, .6), h2, 1); ev(l + len, 0, .6); ev(l + len + u(.8, 2), 0, r() < .7 ? .15 : .7); };
+    const weak = () => u(.52, .64), st = () => r() < .45 ? 1 : r() < .3 ? u(.7, .9) : weak(), end = 3.6;
+    const two = (a, b) => { const free = Math.max(.3, L - a - b - 3.6 - end - 1), p = r() * free, q = r() * (free - p); wet(1 + p, a, st()); wet(1 + p + a + 3.6 + q, b, st()); };
+    if (k === 'schauer') { const h = st(), n = L >= 15 ? u(3, 5) : u(h < .7 ? 2.7 : 2.4, 3.5); wet(u(1.1, L - end - n), n, h); }
+    if (k === 'steigend' || k === 'fallend') { const n = u(2.5, 3.4), a = weak(); wet(u(1.1, L - end - n), n, k === 'steigend' ? a : 1, k === 'steigend' ? 1 : a); }
+    if (k === 'lang') { const n = u(6.5, 9.5), z = r(); wet(u(1.5, L - end - 1 - n), n, z < .4 ? weak() : 1, z < .4 ? 1 : z < .7 ? weak() : 1); }
+    if (k === 'zweikurz') two(u(2.8, 3.5), u(2.8, 3.5));
+    if (k === 'zweilang') two(u(4.7, 5.8), u(4.7, 5.8));
+    if (k === 'gemischt') { const a = u(2.8, 3.4), b = u(5, 6.8); r() < .5 ? two(a, b) : two(b, a); }
+    if (k === 'front') { const a = L >= 15 ? u(9, 14) : u(3, 5.5); ev(a - 1.2, 0, .9); ev(a, weak(), 1); ev(a + u(1.5, 3.5), r() < .7 ? 1 : weak(), 1); }
+    if (wetS(k)) { const a = L >= 15 ? u(1.5, 5) : u(.8, 1.9); ev(a, .45, .9); ev(a + u(.7, 1.7), 0, .6); ev(a + 3, 0, .15); if (k === 'nassneu') { const n = u(2.8, 4.5); wet(u(a + 6.5, L - end - n), n, st()); } }
+    if (k === 'niesel') { const a = u(1.5, L * .6); ev(Math.max(0, a - 1), 0, .85); ev(a, u(.11, .14), .95); ev(a + u(1.5, L * .3), 0, .7); }
+    return { k, laps, lap, start: wetS(k) ? 'heavy' : k === 'niesel' || r() < .5 ? 'cloud' : 'sun', ev: E, risk: wetS(k) ? 100 : 5 * Math.round((k === 'niesel' ? u(35, 65) : u(55, 95)) / 5) };
   },
   simulate(p, sec) {
     let { rain, cloud, wet, dry } = WX.fixed[p.start], tr = rain, tc = cloud, i = 0; const A = [];
