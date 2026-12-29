@@ -93,7 +93,7 @@ addEventListener('resize', resize); screen.orientation?.addEventListener?.('chan
 const key = {}, inp = { steer: 0, thr: 0, brk: 0 }, tch = { steer: 0, gas: 0, brk: 0 };
 const press = { box: () => boxPanel(), boxc: () => boxCall(), rew: () => rewind(), cam: () => { camMode = camMode ? 0 : 3; O.cam = camMode; store.set('opt', O); camUI(); }, pau: () => pause() };
 const KM = { KeyB: 'box', KeyR: 'rew', KeyC: 'cam', KeyP: 'pau', KeyF: 'fs', Escape: 'pau' };
-addEventListener('keydown', e => { if (!G.on || e.ctrlKey || e.metaKey) return; if (G.paused) { if ((e.code === 'KeyP' || e.code === 'Escape') && !G.done) resume(); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && KM[e.code]) press[KM[e.code]](); const dg = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (dg && !$('boxp').hidden) boxPick('SMHIW'[dg[1] - 1]); key[e.code] = 1; });
+addEventListener('keydown', e => { if (!G.on || e.ctrlKey || e.metaKey) return; if (G.paused) { if ((e.code === 'KeyP' || e.code === 'Escape') && !G.done) resume(); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && KM[e.code]) press[KM[e.code]](); const dg = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (dg && !$('boxp').hidden) boxPick('SMHIW'[dg[1] - 1]); if (/6$/.test(e.code) && !$('boxp').hidden) wingPick(); key[e.code] = 1; });
 addEventListener('keyup', e => { key[e.code] = 0; }); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.on && !G.paused) pause(); });
 const fsUI = () => { for (const i of ['b-fs', 'm-fs']) { $(i).classList.toggle('full', !!fsEl()); $(i).setAttribute('aria-label', fsEl() ? 'Vollbild beenden' : 'Vollbild'); } }; for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { fsUI(); setTimeout(resize, 120); });
@@ -274,16 +274,23 @@ const boxS = c => T.pit.way.find(T.pit.box + (c.tm - 5) * PITB);
 const mateIn = c => G.cars.some(o => o !== c && o.tm === c.tm && o.pit && !o.pit.done && o.pit.d > c.pit.d);
 const canBox = c => G.race && G.state === 'go' && c.fin == null && (!c.pit || c.pit.st === 'in' || c.pit.st === 'man' && !c.pit.done);
 // Box-Knopf: Stopp ansagen oder absagen. Die Reifen wählst du in der Gasse, vom Limiter bis zum eigenen Standplatz.
+const LOSS = 3.4; // Sekunden je Runde bei 100 % Schaden, mit dem KI-Fahrer gemessen
+// Flügeltausch: ab 5 % Schaden vorgesehen, in der Boxengasse abwählbar. Kostet 3 s Standzeit
+const WINGMIN = .05, wingPlan = c => c.dmg > WINGMIN && (c.me && !G.demo ? !c.noRep : c.dmg > .15);
+function wingPick() { const c = G.me; if (!c || !pickOn(c) || c.dmg <= WINGMIN) return; c.noRep = !c.noRep; boxUI.k = null; boxUI(); }
 const pickOn = c => { const P = c.pit; return !!P && !P.srv && c.me && !P.done && (P.st === 'in' || P.st === 'man') && P.d >= T.pit.way.in && P.d < P.b + 4; };
 function boxPanel() { const c = G.me; if (!c || !canBox(c) || c.pit) return; if (c.box) { c.box = null; msg('Boxenstopp abgesagt', 1400); } else if (G.laps - Math.ceil(Math.max(1, c.dist) / T.L) < 1) msg('Letzte Runde, kein Stopp mehr', 1400); else { c.box = suggest(c); msg('Box am Rundenende', 1400); } boxUI(); }
 function boxPick(t) { const c = G.me; if (!c || !pickOn(c) || !TY[t]) return; c.box = t; boxUI(); }
 function boxCall() { const c = G.me, L = Object.keys(TY); if (c && pickOn(c)) boxPick(L[(L.indexOf(c.box) + 1) % L.length]); else boxPanel(); }
 const ring = t => `<i class="ty" style="border-color:${TYC[t]}">${t}</i>`;
-$('boxp').innerHTML = Object.keys(TY).map(t => `<button data-t="${t}" aria-label="${TY[t].n}">${ring(t)}<span>${TY[t].n}</span></button>`).join('');
-$('boxp').querySelectorAll('button').forEach(b => b.onclick = () => { b.blur(); boxPick(b.dataset.t); });
+$('boxp').innerHTML = Object.keys(TY).map(t => `<button data-t="${t}" aria-label="${TY[t].n}">${ring(t)}<span>${TY[t].n}</span></button>`).join('') + '<button id="b-wing" hidden></button>';
+$('b-wing').onclick = () => { $('b-wing').blur(); wingPick(); };
+const lossOf = d => (d * LOSS).toFixed(1).replace('.', ',');
+$('boxp').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { b.blur(); boxPick(b.dataset.t); });
+const dpc = c => Math.round((c.dmg || 0) * 100);
 function boxUI() {
-  const p = G.me, b = $('b-box'), on = pickOn(p), need = needs2(p) && G.w.wet < .2, last = need && curLap(p) >= G.laps - 1, k = [p.box, p.dt?.k, p.wear > .6, on, on && suggest(p), need, last].join(); if (boxUI.k === k) return; boxUI.k = k; b.className = 'b' + (p.box ? ' on' : p.dt || p.wear > .6 || last ? ' hot' : ''); b.textContent = p.box ? 'Box ✓' : p.dt ? 'Strafe !' : need ? 'Box !' : 'Box'; b.setAttribute('aria-label', need && !p.box ? 'Box, Pflichtstopp noch offen' : 'Box');
-  $('boxp').hidden = !on; $('btns').classList.toggle('sel', on); if (on) { const s = suggest(p); $('boxp').querySelectorAll('button').forEach(e => { e.setAttribute('aria-pressed', e.dataset.t === p.box); e.classList.toggle('tip', e.dataset.t === s); }); }
+  const p = G.me, b = $('b-box'), on = pickOn(p), need = needs2(p) && G.w.wet < .2, last = need && curLap(p) >= G.laps - 1, k = [p.box, p.dt?.k, p.wear > .6, on, on && suggest(p), p.noRep, dpc(p), need, last].join(); if (boxUI.k === k) return; boxUI.k = k; b.className = 'b' + (p.box ? ' on' : p.dt || p.wear > .6 || last ? ' hot' : ''); b.textContent = p.box ? 'Box ✓' : p.dt ? 'Strafe !' : need ? 'Box !' : 'Box'; b.setAttribute('aria-label', need && !p.box ? 'Box, Pflichtstopp noch offen' : 'Box');
+  $('boxp').hidden = !on; $('btns').classList.toggle('sel', on); if (on) { const s = suggest(p); const wb = $('b-wing'), dm = p.dmg > WINGMIN; wb.hidden = !dm; if (dm) { wb.setAttribute('aria-pressed', !p.noRep); wb.innerHTML = `<small>Flügel ${dpc(p)} %</small><b>${p.noRep ? 'Behalten' : 'Tauschen'}</b><small>${p.noRep ? `+${lossOf(p.dmg)} s je Runde` : '+3 s Standzeit'}</small>`; } $('boxp').querySelectorAll('[data-t]').forEach(e => { e.setAttribute('aria-pressed', e.dataset.t === p.box); e.classList.toggle('tip', e.dataset.t === s); }); }
 }
 const h0 = (e, h) => { $('msg').className = ''; if (pitUI.h !== h) e.innerHTML = pitUI.h = h; };
 // Anzeige während des Stopps
@@ -326,7 +333,7 @@ function pitDrive(c, dt) {
   const j = Math.round(c.s / T.ds) % T.N, wall = T.sep(j) && P.d > 40 && P.d < w.len - 40;
   if (!wall && Math.abs(c.lat) < T.hw - .4 && (P.d < 110 || P.d > w.out && P.l < -4.3)) { if (P.d > 62 && P.d < w.len - 40) penalty(c, 5, P.d < 110 ? 'Weiße Linie Boxeneinfahrt' : 'Weiße Linie Boxenausfahrt'); c.pit = null; c.off = false; return false; }
   const lo = wall ? -4 : -30, hi = 5.3; if (P.l < lo || P.l > hi) { const l = clamp(P.l, lo, hi), e = Math.sign(P.l), rel = wrapA(c.h - n.h), vn = Math.sin(rel) * c.v * sd * e; c.x -= -Math.sin(n.h) * (P.l - l) * sd; c.z -= Math.cos(n.h) * (P.l - l) * sd; P.l = l; if (vn > 0) { c.v *= Math.max(.3, 1 - vn * .04); c.vy = 0; c.h = wrapA(c.h - rel * .4); if (vn > 3) { snd.hit(vn); shake = Math.min(1, vn * .05); damage(c, vn, 10, 'Harter Einschlag, Flügel beschädigt'); } } }
-  if (old < w.in && P.d >= w.in) { c.box = suggest(c); boxUI.k = null; boxUI(); }
+  if (old < w.in && P.d >= w.in) { c.noRep = false; c.box = suggest(c); boxUI.k = null; boxUI(); }
   // Tempolimit an der Linie, 2 km/h Toleranz
   if (old < w.in && P.d >= w.in) {
     if (c.v > 22.8) { const u = c.v * 3.6 - 80; penalty(c, u < 6 ? 5 : u <= 15 ? 'DT' : 'SG', `${Math.round(c.v * 3.6)} km/h an der Limitlinie`); }
@@ -336,7 +343,7 @@ function pitDrive(c, dt) {
   // Stehende oder langsame Autos in der Gasse
   for (const o of G.cars) if (o !== c && o.pit) { const g = o.pit.d - P.d; if (g > 0 && g < 5.3 && Math.abs((o.pit.l || 0) - P.l) < 1.9) c.v = Math.min(c.v, o.v); }
   // Anhalten am eigenen Standplatz
-  if (!P.done && c.v < .6 && Math.abs(P.d - P.b) < 4 && P.l > .7) { const off = Math.abs(P.d - P.b); c.box ||= c.ty; P.st = 'stop'; P.rep = c.dmg > .15; P.pen = c.pen; P.t = P.full = 2.05 + Math.random() * .35 + off * .18 + (P.rep ? 3 : 0) + c.pen; P.off = off; c.pen = 0; }
+  if (!P.done && c.v < .6 && Math.abs(P.d - P.b) < 4 && P.l > .7) { const off = Math.abs(P.d - P.b); c.box ||= c.ty; P.st = 'stop'; P.rep = wingPlan(c); P.pen = c.pen; P.t = P.full = 2.05 + Math.random() * .35 + off * .18 + (P.rep ? 3 : 0) + c.pen; P.off = off; c.pen = 0; }
   if (P.d > w.len - 26) { c.pit = null; c.off = false; c.pitEnd = P.done && !P.srv ? G.t + 2.2 : 0; }
   return true;
 }
@@ -348,12 +355,12 @@ function pitSteer(c, k, dt) { const w = 9; c.kr ??= 0; c.krv ??= 0; c.krv += (w 
 function stepPit(c, dt) {
   c.tt = mix(c.tt ?? 80, 70, dt / 60); c.e = c.def = null; const P = c.pit, w = T.pit.way, q = T.way(P.d); let tv = q.v;
   if (P.srv === 'DT' && !P.done && P.d > boxS(c) + 14) { P.b = boxS(c); P.done = true; P.st = 'out'; P.full = 0; c.dt = null; c.box = null; if (c.me) msg('Durchfahrtsstrafe erledigt', 1800); }
-  if (P.st === 'in') { P.hold = P.b - P.d < 60 && mateIn(c); const d = P.b - P.d - (P.hold ? 7.4 : 0); if (d < 32) tv = Math.min(tv, Math.sqrt(Math.max(0, 2 * 9 * d))); if (!P.hold && d < .3) { P.st = 'stop'; P.rep = c.dmg > .15; P.pen = c.pen; P.t = P.full = 2.1 + Math.random() * .9 + (P.rep ? 3 : 0) + P.pen; if (P.pen) c.pen = 0; if (P.srv) { P.rep = false; c.pen = P.pen; P.pen = 0; P.t = P.full = 10; } } }
-  if (P.st === 'stop') { c.v = 0; c.ax = c.ay = c.r = c.st = 0; pitSteer(c, 0, dt); P.t -= dt; if (P.t <= 0 && P.srv) { P.done = true; P.st = 'out'; c.dt = null; c.box = null; if (c.me) msg('Strafe erledigt', 1500); return; } if (P.t <= 0) { c.ty = c.box; c.box = null; c.used = (c.used || '') + c.ty; c.wear = 0; c.dmg = c.fd = c.rd = c.ww = 0; c.burst = null; c.tt = TSTART[c.ty]; c.lapS = curLap(c); c.stops++; c.lastStop = P.full; setTyre(c.o, c.ty); P.st = P.man ? 'man' : 'out'; P.done = true; if (c.me && P.man) msg('Los!', 900); } return; }
+  if (P.st === 'in') { P.hold = P.b - P.d < 60 && mateIn(c); const d = P.b - P.d - (P.hold ? 7.4 : 0); if (d < 32) tv = Math.min(tv, Math.sqrt(Math.max(0, 2 * 9 * d))); if (!P.hold && d < .3) { P.st = 'stop'; P.rep = wingPlan(c); P.pen = c.pen; P.t = P.full = 2.1 + Math.random() * .9 + (P.rep ? 3 : 0) + P.pen; if (P.pen) c.pen = 0; if (P.srv) { P.rep = false; c.pen = P.pen; P.pen = 0; P.t = P.full = 10; } } }
+  if (P.st === 'stop') { c.v = 0; c.ax = c.ay = c.r = c.st = 0; pitSteer(c, 0, dt); P.t -= dt; if (P.t <= 0 && P.srv) { P.done = true; P.st = 'out'; c.dt = null; c.box = null; if (c.me) msg('Strafe erledigt', 1500); return; } if (P.t <= 0) { c.ty = c.box; c.box = null; c.used = (c.used || '') + c.ty; c.wear = c.ww = 0; if (P.rep) c.dmg = c.fd = c.rd = 0; c.burst = null; c.tt = TSTART[c.ty]; c.lapS = curLap(c); c.stops++; c.lastStop = P.full; setTyre(c.o, c.ty); P.st = P.man ? 'man' : 'out'; P.done = true; if (c.me && P.man) msg('Los!', 900); } return; }
   // Nicht auf den Vordermann in der Gasse auffahren
   for (const o of G.cars) if (o !== c && o.pit && o.pit.st !== 'stop' && !(o.pit.wait && o.pit.b !== P.b && P.l < 1) && !(o.pit.hold && o.tm !== c.tm && o.pit.l > 2.2 && Math.abs(P.b - o.pit.b) > 1 && (P.st === 'out' ? P.b < o.pit.b - 20 || P.d > P.b + 12 : 1))) { const g = o.pit.d - P.d; if (g > 0 && g < 14) tv = Math.min(tv, Math.max(0, o.v + (g - 7.5) * .8)); }
   P.wait = P.st === 'out' && P.done && P.d < P.b + 1 && G.cars.some(o => o !== c && o.pit && o.v > 1.5 && o.pit.st !== 'stop' && !o.pit.hold && (o.pit.l || 0) < 2 && o.pit.b !== P.b && P.d - o.pit.d > -6 && P.d - o.pit.d < 7 + o.v * .55); if (P.wait) tv = 0;
-  const a = tv > c.v ? PH.accel(c.v, .9) : -Math.min(42, (c.v - tv) / dt); c.ax = a; c.v = Math.max(P.st === 'in' && P.b - P.d < 6 ? .5 : 0, a > 0 ? Math.min(tv, c.v + a * dt) : c.v + a * dt); { const w0 = T.pit.way.in, o = P.d; P.d += c.v * dt; if (c.me && o < w0 && P.d >= w0) { c.box = suggest(c); boxUI.k = null; boxUI(); } } c.br = a < -6 ? 1 : 0;
+  const a = tv > c.v ? PH.accel(c.v, .9) : -Math.min(42, (c.v - tv) / dt); c.ax = a; c.v = Math.max(P.st === 'in' && P.b - P.d < 6 ? .5 : 0, a > 0 ? Math.min(tv, c.v + a * dt) : c.v + a * dt); { const w0 = T.pit.way.in, o = P.d; P.d += c.v * dt; if (c.me && o < w0 && P.d >= w0) { c.noRep = false; c.box = suggest(c); boxUI.k = null; boxUI(); } } c.br = a < -6 ? 1 : 0;
   const n = T.way(P.d), p0 = pitPath(P, P.d), x = p0.x, z = p0.z; P.l = bayAt(P.b, P.d);
   // Vorder- und Hinterachse stehen auf dem Weg, daraus ergibt sich die Richtung; der Lenkeinschlag folgt der Krümmung mit etwas Vorausblick
   if (c.v > .3) c.h = wrapA(c.h + wrapA(pitHead(P, P.d) - c.h) * Math.min(1, dt * 14));
@@ -495,7 +502,7 @@ function hud(dt) {
   const ord = order(), me = ord.indexOf(p);
   $('drs').className = p.drs ? 'on' : '';
   const fu = flagUI(); boxUI(); set('b-rew', `Zurück ${G.rews}`);
-  $('ty').innerHTML = `<span style="color:${TYC[p.ty]}">${p.ty} ${Math.round(100 - p.wear * 100)} % <b style="color:${tempCol(p)}">${tempTxt(p)}</b></span><span>${p.burst != null ? 'Reifenplatzer' : p.dt ? (p.dt.k === 'DT' ? 'Durchfahrt offen' : 'Stop-and-go') : p.dmg > .05 ? `Schaden ${Math.round(p.dmg * 100)} %` : p.pen ? `Strafe ${p.pen} s` : p.warn ? `Strikes ${p.warn}` : TY[p.ty].n}</span>`;
+  $('ty').innerHTML = `<span style="color:${TYC[p.ty]}">${p.ty} ${Math.round(100 - p.wear * 100)} % <b style="color:${tempCol(p)}">${tempTxt(p)}</b></span><span>${p.burst != null ? 'Reifenplatzer' : p.dt ? (p.dt.k === 'DT' ? 'Durchfahrt offen' : 'Stop-and-go') : p.dmg > .05 ? `Flügel ${dpc(p)} %` : p.pen ? `Strafe ${p.pen} s` : p.warn ? `Strikes ${p.warn}` : TY[p.ty].n}</span>`;
   [...$('secs').children].forEach((e, i) => e.style.background = ['#476052', '#54d17a', '#ffd21f', '#ff5a1f'][p.secs[i]]);
   set('ll', fmt(p.lastLap)); $('ll').style.color = p.lastBad ? '#ff8a5c' : ''; set('lll', p.lastBad ? 'Ungültig' : 'Letzte'); set('bl', fmt(G.race ? p.best : G.sessBest ?? p.best));
   if (G.race) { const a = ord[me - 1], b = ord[me + 1], q = a || b; set('dl', a ? 'Vor dir' : 'Hinter dir'); set('dv', q ? (Math.abs(q.dist - p.dist) / Math.max(15, p.v)).toFixed(1) + ' s' : '–'); }
@@ -526,7 +533,7 @@ function ground(c, th, dt) {
 }
 function pose(c, dt) {
   const o = c.o, a = T.at(c.s, 0, tmp), sl = c.pit ? c.pit.sl : T.val(T.slope, c.s) * Math.cos(c.h - a.h); if (c.pit) a.y = c.pit.y; const gr = ground(c, a.h, dt); o.visible = !c.gone; o.position.set(c.x, a.y + .03 + c.gy + pitLift(c.pit), c.z); carFx(c, dt); brakeGlow(c, dt); for (const w of o.userData.wheels) w.m.visible = true;
-  o.rotation.order = 'YZX'; const kp = clamp((c.ax || 0) * .0006, -.02, .012), kr = clamp((c.ay || 0) * .0007, -.03, .03); c.pt = (c.pt || 0) + (kp - (c.pt || 0)) * Math.min(1, dt * 9); c.roll += (kr - c.roll) * Math.min(1, dt * 9); const bi = c.pit && c.pit.st === 'stop' ? null : c.burst, br = bi == null ? 0 : bi % 2 ? .03 : -.03, bp = bi == null ? 0 : bi < 2 ? -.009 : .009; o.rotation.set(c.roll - c.gr + br, -c.h, Math.atan(sl) + c.pt + c.gp + bp); { const u = o.userData, f = c.fd || 0; if (u.fw) { u.fw.visible = f < .3; u.fw.rotation.x = f > .02 ? .07 : 0; u.fw.position.y = f > .02 ? -.02 : 0; u.flap.visible = (c.rd || 0) < .25; } }
+  o.rotation.order = 'YZX'; const kp = clamp((c.ax || 0) * .0006, -.02, .012), kr = clamp((c.ay || 0) * .0007, -.03, .03); c.pt = (c.pt || 0) + (kp - (c.pt || 0)) * Math.min(1, dt * 9); c.roll += (kr - c.roll) * Math.min(1, dt * 9); const bi = c.pit && c.pit.st === 'stop' ? null : c.burst, br = bi == null ? 0 : bi % 2 ? .03 : -.03, bp = bi == null ? 0 : bi < 2 ? -.009 : .009; o.rotation.set(c.roll - c.gr + br, -c.h, Math.atan(sl) + c.pt + c.gp + bp); { const u = o.userData, f = c.fd || 0; if (u.fw) { u.fw.visible = f < .3 && !u.fwOut || !!(u.fwOut === false && c.pit?.done && !c.fd); u.fw.rotation.x = f > .02 ? .07 : 0; u.fw.position.y = f > .02 ? -.02 : 0; u.flap.visible = (c.rd || 0) < .25; } }
   o.userData.wheels.forEach((w, i) => { w.piv.position.y = (bi === i ? .3 : .36) + br * WHEELS[i][1] - bp * WHEELS[i][0] + (gr ? clamp(gr[i] - c.gy, -.045, .07) : 0); });
   c.ta -= c.v * dt / .36; for (const w of o.userData.wheels) { w.m.rotation.z = c.ta % 6.283; if (w.front) w.piv.rotation.y = c.pit && !c.pit.man && c.pit.st !== 'man' ? -Math.atan(3.4 * (c.kr || 0)) : -(c.st || 0) * clamp(9 / Math.max(9, c.v), .12, .42); } const f = o.userData.flap; f.rotation.z += ((c.drs ? -.02 : -.55) - f.rotation.z) * Math.min(1, dt * 12); spray(c, dt);
 }
@@ -549,7 +556,7 @@ let ck, ckKey = '';
 function mkCk() { const k = TEAMS[0].slice(1).join(); if (k === ckKey) return; ckKey = k; ck?.free(); ck = buildCockpit(TEAMS[0][1], TEAMS[0][2], rd, TEAMS[0][3]); $('ckd').replaceChildren(ck.cv); } mkCk();
 function ckData() {
   const p = G.me, i = Math.floor(mod(p.dist, T.L) / 40) - 1, r = G.ref?.[i], n = G.trace[i], has = r != null && n != null && p.dist > 0, d = has ? n - r : 0;
-  return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', tp: tempTxt(p), tpc: tempCol(p), nc: flagUI.k === 'ye' ? '#ffd21f' : flagUI.k === 'rd' ? '#ff4038' : '', note: flagUI.k === 'rd' ? 'ROT' : flagUI.k === 'sc' ? (G.fl.sc?.st === 'vsc' ? 'VSC' : 'SC') : flagUI.k === 'ye' ? 'GELB' : p.burst != null ? 'PLATTEN' : p.dmg > .05 ? 'SCHADEN' : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };
+  return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', tp: tempTxt(p), tpc: tempCol(p), nc: flagUI.k === 'ye' ? '#ffd21f' : flagUI.k === 'rd' ? '#ff4038' : '', note: flagUI.k === 'rd' ? 'ROT' : flagUI.k === 'sc' ? (G.fl.sc?.st === 'vsc' ? 'VSC' : 'SC') : flagUI.k === 'ye' ? 'GELB' : p.burst != null ? 'PLATTEN' : p.dmg > .05 ? `FLÜGEL ${dpc(p)}%` : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };
 }
 function paintFrame(dt = .016) {
   for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), f = d > (u.far.visible ? LOD - 4 : LOD); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
