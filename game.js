@@ -177,7 +177,7 @@ const suggest = c => { const b = bestTyre(Math.max(40, Math.min(4, G.laps - c.la
 function stepWx() {
   if (!Array.isArray(G.wxa)) return; G.w = WX.at(G.wxa, G.t); G.wetLap = Math.max(G.wetLap, G.w.wet); const k = WX.cls(G.w), r = x => x === 'light' || x === 'heavy', o = G.cls;
   if (k !== o) { G.cls = k; if (!r(o) && r(k)) rc('wx', 'Regen setzt ein', 'Die Strecke wird rutschig', 3200); else if (r(o) && !r(k)) rc('wx', 'Der Regen hört auf', 'Die Ideallinie trocknet zuerst', 3600); else if (o === 'light' && k === 'heavy') rc('wx', 'Starker Regen', 'Die Strecke wird sehr nass', 3200); }
-  if ((G.fcT = (G.fcT || 0) + 1) % 60) return; const f = WX.forecast(G.wxa, G.t, lapSec()); if (f === 'Regen in 1 Runde' && G.said !== f && !r(k)) rc('wx', 'Regen in etwa einer Runde', 'Plane deinen Boxenstopp', 3200); G.said = f;
+  if ((G.fcT = (G.fcT || 0) + 1) % 60) return; const f = WX.forecast(G.wxa, G.t, lapSec()); const m = /^Regen (gleich|in)/.test(f); if (m && !G.said && /in (½|1|1½) Min/.test(f) && !r(k)) { G.said = true; rc('wx', f.replace('Min.', f.includes('in 1 ') || f.includes('in ½') ? 'Minute' : 'Minuten'), 'Plane deinen Boxenstopp', 3200); } if (!m) G.said = false;
 }
 function loadGhost() { const b = store.get(recKey()); G.sessBest = b?.t ?? null; if (b?.g) { const o = buildCar('#fff', '#fff', '#fff', true); scene.add(o); o.visible = false; G.ghost = { o, d: b.g, tr: b.tr }; } G.ref = b?.tr || null; G.refS = b?.s || null; }
 const zone = c => T.d.drs.findIndex(([a, b]) => { const f = c.s / T.L; return a < b ? f > a && f < b : f > a || f < b; });

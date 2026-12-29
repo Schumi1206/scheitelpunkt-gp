@@ -28,7 +28,7 @@ const WX = {
   line: w => w.wet * (1 - DRYK * w.dry), // Wasser auf der Ideallinie
   // Nächste Änderung in Worten
   forecast(A, t, lap) {
-    if (!Array.isArray(A)) return A.rain > .1 ? 'Regen hält an' : 'Bleibt trocken'; const c = A[clamp(Math.floor(t), 0, A.length - 1)], r0 = c.rain > .1, h0 = c.rain > .68; const say = s => { const l = s / lap; return l < .3 ? 'gleich' : l < .75 ? 'in ½ Runde' : l < 1.5 ? 'in 1 Runde' : `in ${Math.round(l)} Runden`; };
+    if (!Array.isArray(A)) return A.rain > .1 ? 'Regen hält an' : 'Bleibt trocken'; const c = A[clamp(Math.floor(t), 0, A.length - 1)], r0 = c.rain > .1, h0 = c.rain > .68; const say = s => { const h = Math.round(s / 30); return s < 20 ? 'gleich' : `in ${h > 1 ? h >> 1 : ''}${h % 2 || h < 1 ? '½' : ''} Min.`; };
     for (let s = 1; s < lap * 3.2; s++) { const n = A[Math.floor(t) + s]; if (!n) break; if (!r0 && n.rain > .1) return `Regen ${say(s)}`; if (r0 && n.rain <= .1) return `Regen endet ${say(s)}`; if (r0 && !h0 && n.rain > .68) return `Stärker ${say(s)}`; if (h0 && n.rain < .6) return `Schwächer ${say(s)}`; }
     return r0 ? 'Regen hält an' : 'Bleibt trocken';
   },
