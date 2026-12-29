@@ -584,6 +584,7 @@ function ckData() {
 const blur = makeBlur(rd), MB = [[0, 0], [.007, .035], [.014, .07]]; // Belichtungszeit in s, größte Verwischung als Anteil der Bildbreite
 function motion(ck) { if (O.mb && G.on && G.me && !(G.me.pit && !G.me.pit.man && G.me.v < 6)) blur.draw(G.me, G.cars, cam, ck, ...MB[O.mb]); }
 function paintFrame(dt = .016) {
+  if (O.mb && G.on) blur.mark(G.cars, scene);
   for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), f = d > (u.far.visible ? LOD - 4 : LOD); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
