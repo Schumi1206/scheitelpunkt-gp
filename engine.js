@@ -711,7 +711,7 @@ function buildWorld(T, wet, low) {
   }
   // Bremstafeln vor engen Kurven
   {
-    const prof = T.profile(1).limit, bd = {}; for (const n of [150, 100, 50]) bd[n] = M({ map: tex(64, 64, x => { x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#111'; x.font = '700 32px Arial'; x.textAlign = 'center'; x.fillText(n, 32, 43); }), side: THREE.DoubleSide });
+    const prof = T.profile(1).limit, bd = {}; for (const n of [150, 100, 50]) bd[n] = M({ map: tex(64, 64, x => { const b = n === 100; x.fillStyle = b ? '#1257c4' : '#f4f4f0'; x.fillRect(0, 0, 64, 64); x.fillStyle = b ? '#fff' : '#111'; x.font = '700 32px Arial'; x.textAlign = 'center'; x.fillText(n, 32, 43); }), side: THREE.DoubleSide });
     T.brakes = []; for (let i = 0; i < N; i++) if (prof[i] > prof[T.I(i + 1)] && prof[T.I(i - 1)] >= 90 && prof[i] < 90 && prof[T.I(i + 22)] < 66) T.brakes.push(i * T.ds);
     for (const s of T.brakes) { const e = s + 110; for (const n of [150, 100, 50]) { const sd = T.val(T.K, e + 40) > 0 ? -1 : 1; put(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), bd[n]), e - n, sd * (hw + 4), 1.3, -Math.PI / 2); } }
   }

@@ -1,6 +1,6 @@
-/* Qualifying: drei gezeitete Runden allein auf der Strecke. Die Gegnerzeiten kommen aus derselben Fahrphysik wie im Rennen:
+/* Qualifying: bis zu vier Runden allein auf der Strecke, die beste zählt. Dazwischen kann man abkühlen oder an der Box frische Reifen holen. Die Gegnerzeiten kommen aus derselben Fahrphysik wie im Rennen:
    Jeder Gegner fährt vorab unsichtbar eine Runde, dazu kommt die Tagesform. Das Ergebnis ist die Startaufstellung. */
-const QN = 3;
+const QN = 4;
 let goQ = false;
 function go() { G.gridQ = null; goQ = O.mode === 'race' && O.grid === 3; start(); }
 function qualiTyre() { const w = WX.line(G.w); return w > .55 ? 'W' : w > .21 ? 'I' : 'S'; }
@@ -14,7 +14,7 @@ function qualiSetup(p) {
   p.ty = p.used = qualiTyre(); setTyre(p.o, p.ty); p.tt = TW[p.ty].o - 6; const nd = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5, l = [];
   for (let i = 0; i < O.cars - 1; i++) {
     const c = makeCar(i, false); drop(c.o); c.ty = p.ty; const b = soloLap(c), f = () => b * (1 + nd() * (.0035 + .003 * c.err) + (Math.random() < .07 ? .008 + Math.random() * .012 : 0));
-    l.push({ i, sk: c.sk, err: c.err, agg: c.agg, name: c.name, code: c.code, team: c.team, sw: c.sw, t1: f() * 1.003, a1: 40 + Math.random() * 90, t2: f(), a2: 135 + Math.random() * 90 });
+    l.push({ i, sk: c.sk, err: c.err, agg: c.agg, name: c.name, code: c.code, team: c.team, sw: c.sw, t1: f() * 1.003, a1: 40 + Math.random() * 90, t2: f(), a2: 150 + Math.random() * 130 });
   }
   G.q = { l, ty: p.ty, me: { me: true, name: p.name, code: p.code, team: p.team, sw: p.sw } };
 }
@@ -25,8 +25,9 @@ function qualiList(end) {
 }
 const qualiPos = L => L.findIndex(q => q.e.me) + 1;
 function qualiLap(c, t) {
-  const bad = c.inval; if (c.laps >= QN) { if (!G.endT) G.endT = 2.4; } const P = qualiPos(qualiList());
-  msg(bad ? 'Runde ungültig' : t <= (c.best ?? t) ? `${fmt(t)}, vorläufig Platz ${P}` : `${fmt(t)}, nicht verbessert`, 2600, bad); if (c.laps === QN - 1) setTimeout(() => { if (G.on && G.q && !G.done) msg('Letzte Runde', 1600); }, 2800);
+  const bad = c.inval, end = c.laps >= QN, left = QN - c.laps, P = qualiPos(qualiList()), slow = c.best != null && t > c.best * 1.06; if (end && !G.endT) G.endT = 2.4;
+  msg(bad ? 'Runde ungültig' : slow && !end ? `Noch ${left} ${left === 1 ? 'Runde' : 'Runden'}` : t <= (c.best ?? t) ? `${fmt(t)}, vorläufig Platz ${P}` : `${fmt(t)}, nicht verbessert`, 2600, bad); if (end || c.pit) return;
+  setTimeout(() => { if (!G.on || !G.q || G.done || G.me.pit) return; const hot = c.tt > TW[c.ty].o + 13; msg(left === 1 ? 'Letzte Runde' : hot ? `Reifen ${Math.round(c.tt)} °C: abkühlen oder an die Box` : `Noch ${left} Runden`, 2400, hot && left > 1); }, 2800);
 }
 function qualiTower(max) {
   const L = qualiList(), me = qualiPos(L), from = clamp(me - 1 - (max >> 1), 0, Math.max(0, L.length - max)), b = L[0].t;

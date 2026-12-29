@@ -61,6 +61,7 @@ function redGo() {
 }
 /* Strafen nach dem FIA-Strafenkatalog 2026: 5 oder 10 s (beim nächsten Stopp, sonst am Ende), DT = Durchfahrtsstrafe, SG = 10 s Stop-and-go */
 function penalty(c, k, why) {
+  if (G.q) { rc('', why, 'Im Qualifying ohne Zeitstrafe', 3000); return; }
   if (c.fin != null) return; if (typeof k === 'number') c.pen += k; else { const o = c.dt; c.dt = o ? { k: 'SG', l: o.l, n: o.n } : { k, l: c.laps, n: 0 }; }
   if (c.me) { rc('pen', k === 'DT' ? 'Durchfahrtsstrafe' : k === 'SG' ? 'Stop-and-go, 10 Sekunden' : `${k} Sekunden Strafe`, why, 4500); snd.beep(300); if (c.dt) setTimeout(() => { if (G.on && G.me.dt && !G.me.pit) rc('pen', c.dt.k === 'DT' ? 'Durch die Box fahren, kein Halt' : 'Eigener Stopp, keine Arbeiten', G.laps - curLap(c) < 3 ? `Sonst +${c.dt.k === 'DT' ? 20 : 30} s im Ziel` : 'Innerhalb von zwei Runden antreten', 4500); }, 4600); boxUI.k = null; } else rc('pen', `${c.code}: ${k} Sekunden Strafe`, why, 3000);
 }

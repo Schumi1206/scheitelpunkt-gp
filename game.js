@@ -47,8 +47,8 @@ const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
 const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}), { mb: 0, as: 0, ab: 0, ln: 0, ag: 0 }); // keine Fahrhilfen
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('quali', 0)) { O.grid = 3; store.set('opt', O); store.set('quali', 1); } // einmalig: Startplatz über das Qualifying, danach gilt die eigene Wahl
-O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = { 120: 125, 85: 90, 55: 62 }[O.ls] || O.ls; if (O.cam !== 0) O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
-const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[3, 'Quali'], [0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
+O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = 90; O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
+const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[3, 'Quali'], [0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']] };
 
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
@@ -158,7 +158,7 @@ function start() {
   flagsReset(); fxReset(); for (const c of G.cars) tempStep(c, 0, 0, 0, G.w.wet); if (ql) qualiSetup(G.me);
   if (!race && !ql) loadGhost(); else { const b = store.get(recKey()); G.ref = b?.tr || null; G.refS = b?.s || null; } inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race && !ql; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = G.race && G.w.wet > .12 && O.cars > 12 ? 1 : 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : ql ? `Qualifying: ${QN} schnelle Runden, die beste zählt` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = G.race && G.w.wet > .12 && O.cars > 12 ? 1 : 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : ql ? `Qualifying: bis zu ${QN} Runden, die beste zählt` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l2', heavy: 'w2' }[O.wx]}`; // l2, w2: seit der strengeren Nasshaftung, ältere Regenbestzeiten zählen nicht mehr
 /* Wetter für Menü und Rennen festlegen */
@@ -177,7 +177,7 @@ function bestTyre(sec) { let b = 'M', l = 1e9; for (const t in TY) { const x = t
 const DRY = 'SMH', needs2 = c => !!G.race && !/[IW]/.test(c.used || '') && new Set(c.used || '').size < 2, curLap = c => Math.max(1, Math.ceil(c.dist / T.L));
 const badBox = (c, t) => needs2(c) && DRY.includes(t) && (c.used || '').includes(t);
 function dryAlt(c) { const sec = Math.max(1, G.laps - curLap(c)) * lapSec(); let b = null, l = 1e9; for (const t of DRY) if (!(c.used || '').includes(t)) { const x = tyreLoss(t, 0, sec); if (x < l) { l = x; b = t; } } return b || 'M'; }
-const suggest = c => { const b = bestTyre(Math.max(40, Math.min(4, G.laps - c.laps) * lapSec())); return badBox(c, b) ? dryAlt(c) : b; };
+const suggest = c => { if (G.q) return qualiTyre(); const b = bestTyre(Math.max(40, Math.min(4, G.laps - c.laps) * lapSec())); return badBox(c, b) ? dryAlt(c) : b; };
 function stepWx() {
   if (!Array.isArray(G.wxa)) return; G.w = WX.at(G.wxa, G.t); G.wetLap = Math.max(G.wetLap, G.w.wet); const k = WX.cls(G.w), r = x => x === 'light' || x === 'heavy', o = G.cls;
   if (k !== o) { G.cls = k; if (!r(o) && r(k)) rc('wx', 'Regen setzt ein', 'Die Strecke wird rutschig', 3200); else if (r(o) && !r(k)) rc('wx', 'Der Regen hört auf', 'Die Ideallinie trocknet zuerst', 3600); else if (o === 'light' && k === 'heavy') rc('wx', 'Starker Regen', 'Die Strecke wird sehr nass', 3200); }
@@ -367,7 +367,7 @@ function tryPit(c) {
 const pitWin = c => { const r = T.rel(c.s) - T.rel(T.pit.way.s[0]); return r > -45 && r < 70 ? r : null; };
 // Mit Lenkhilfe: Führt zur Box, wenn ein Stopp nötig ist oder der Spieler bewusst gegen die Hilfe zur Box lenkt (c.pin). Gegenlenken bricht ab
 function pitLead(c) {
-  if (!c.me || !O.pm || !G.race) return null; if (c.pit) return c.pit.d; const r = pitWin(c); if (r == null || G.laps - Math.ceil(Math.max(1, c.dist) / T.L) < 1) { c.pin = c.pno = false; c.want = 0; return null; }
+  if (!c.me || !O.pm || !(G.race || G.q)) return null; if (c.pit) return c.pit.d; const r = pitWin(c); if (r == null || G.laps - Math.ceil(Math.max(1, c.dist) / T.L) < 1) { c.pin = c.pno = false; c.want = 0; return null; }
   if (inp.steer * T.pit.side < -.4) { c.pin = false; c.pno = true; } return c.pin || !c.pno && (c.box || pitWhy(c)?.k > 1) ? r : null;
 }
 const bayAt = (b, d) => 3.1 * smooth(b - 17, b - 4.5, d) * (1 - smooth(b + 2, b + 13, d));
@@ -377,14 +377,18 @@ const serve = c => { if (c.dt && c.pit) { c.pit.srv = c.dt.k; if (c.dt.k === 'DT
 function pitDrive(c, dt) {
   const w = T.pit.way, sd = T.pit.side; let P = c.pit;
   if (!P) { // Einfahrt erkannt: rechts neben der Strecke auf dem Asphalt der Boxenstraße
-    if (!G.race || c.dist <= 0) return false; const r = T.rel(c.s) - T.rel(w.s[0]); if (r < 8 || r > 125 || c.lat * sd < T.hw + .4) return false;
+    if (!(G.race || G.q) || c.dist <= 0) return false; const r = T.rel(c.s) - T.rel(w.s[0]); if (r < 8 || r > 125 || c.lat * sd < T.hw + .4) return false;
+    // Mit dem halben Auto innen an Kurve 10 vorbei ist noch kein Boxenstopp: Erst wenn alle vier Räder über der Linie sind, außer ein Stopp ist angesagt
+    const full = outside(c, T.at(c.s, 0).h); if (!full && !c.box && !(pitWhy(c)?.k > 1)) return false;
     const q = T.wayLocate(c.x, c.z, r), i = Math.round(q.d / w.ds); if (Math.abs(q.l) > 4.2 || w.lat[i] * sd < T.hw + .8) return false;
     const y = T.way(q.d); P = c.pit = { st: 'man', man: 1, t: 0, d: q.d, l: q.l, b: boxS(c), y: y.y, sl: y.sl, ox: 0, oz: 0, d0: -999 }; c.drs = false; c.off = false; c.box ||= suggest(c); serve(c); if (!O.pm) { Object.assign(P, { st: 'in', man: 0, d0: P.d, ox: c.x - y.x, oz: c.z - y.z }); c.vy = 0; return true; }
   }
   const old = P.d, q = T.wayLocate(c.x, c.z, P.d); P.d = q.d; P.l = q.l; const n = T.way(P.d); P.y = n.y; P.sl = n.sl;
   // Vor der Mauer darf man noch zurück auf die Strecke
+  P.over ||= outside(c, T.at(c.s, 0).h); // Linie nur dann überfahren, wenn das ganze Auto drüben war
   const j = Math.round(c.s / T.ds) % T.N, wall = T.sep(j) && P.d > 40 && P.d < w.len - 40;
-  if (!wall && Math.abs(c.lat) < T.hw - .4 && (P.d < 110 || P.d > w.out && P.l < -4.3)) { if (P.d > 62 && P.d < w.len - 40) penalty(c, 5, P.d < 110 ? 'Weiße Linie Boxeneinfahrt' : 'Weiße Linie Boxenausfahrt'); c.pit = null; c.box = null; c.off = false; return false; }
+  if (!wall && Math.abs(c.lat) < T.hw - .4 && (P.d < 110 || P.d > w.out && P.l < -4.3)) { if (P.over && P.d > 62 && P.d < w.len - 40) penalty(c, 5, P.d < 110 ? 'Weiße Linie Boxeneinfahrt' : 'Weiße Linie Boxenausfahrt'); c.pit = null; c.box = null; c.off = false; return false; }
+  if (wall && P.d < 200 && P.l < -4.6) { c.pit = null; c.box = null; return false; } // an der Mauer links vorbei: auf der Strecke geblieben
   const lo = wall ? -4 : -30, hi = 5.3; if (P.l < lo || P.l > hi) { const l = clamp(P.l, lo, hi), e = Math.sign(P.l), rel = wrapA(c.h - n.h), vn = Math.sin(rel) * c.v * sd * e; c.x -= -Math.sin(n.h) * (P.l - l) * sd; c.z -= Math.cos(n.h) * (P.l - l) * sd; P.l = l; if (vn > 0) { c.v *= Math.max(.3, 1 - vn * .04); c.vy = 0; c.h = wrapA(c.h - rel * .4); if (vn > 3) { snd.hit(vn); shake = Math.min(1, vn * .05); damage(c, vn, 10, 'Harter Einschlag, Flügel beschädigt'); } } }
   if (old < w.in && P.d >= w.in) { c.noRep = false; c.box = suggest(c); boxUI.k = null; boxUI(); }
   // Tempolimit an der Linie, 2 km/h Toleranz
@@ -409,7 +413,7 @@ function stepPit(c, dt) {
   c.tt = mix(c.tt ?? 80, 70, dt / 60); c.e = c.def = null; const P = c.pit, w = T.pit.way, q = T.way(P.d); let tv = q.v;
   if (P.srv === 'DT' && !P.done && P.d > boxS(c) + 14) { P.b = boxS(c); P.done = true; P.st = 'out'; P.full = 0; c.dt = null; c.box = null; if (c.me) msg('Durchfahrtsstrafe erledigt', 1800); }
   if (P.st === 'in') { P.hold = P.b - P.d < 60 && mateIn(c); const d = P.b - P.d - (P.hold ? 7.4 : 0); if (d < 32) tv = Math.min(tv, Math.sqrt(Math.max(0, 2 * 19 * d))); /* spät bremsen: erst beim Einbiegen auf den Platz, die Fahrspur bleibt frei */ if (!P.hold && d < .3) { P.st = 'stop'; P.rep = wingPlan(c); P.pen = c.pen; P.t = P.full = 2.1 + Math.random() * .9 + (P.rep ? 3 : 0) + P.pen; if (P.pen) c.pen = 0; if (P.srv) { P.rep = false; c.pen = P.pen; P.pen = 0; P.t = P.full = 10; } } }
-  if (P.st === 'stop') { c.v = 0; c.ax = c.ay = c.r = c.st = 0; pitSteer(c, 0, dt); P.t -= dt; if (P.t <= 0 && P.srv) { P.done = true; P.st = 'out'; c.dt = null; c.box = null; if (c.me) msg('Strafe erledigt', 1500); return; } if (P.t <= 0) { c.ty = c.box; c.box = null; c.used = (c.used || '') + c.ty; c.wear = c.ww = 0; if (P.rep) c.dmg = c.fd = c.rd = 0; c.burst = null; c.tt = TSTART[c.ty]; c.lapS = curLap(c); c.stops++; c.lastStop = P.full; setTyre(c.o, c.ty); P.st = P.man ? 'man' : 'out'; P.done = true; if (c.me && P.man) msg('Los!', 900); } return; }
+  if (P.st === 'stop') { c.v = 0; c.ax = c.ay = c.r = c.st = 0; pitSteer(c, 0, dt); P.t -= dt; if (P.t <= 0 && P.srv) { P.done = true; P.st = 'out'; c.dt = null; c.box = null; if (c.me) msg('Strafe erledigt', 1500); return; } if (P.t <= 0) { c.ty = c.box; c.box = null; c.used = (c.used || '') + c.ty; c.wear = c.ww = 0; if (P.rep) c.dmg = c.fd = c.rd = 0; c.burst = null; c.core = null; c.tt = TSTART[c.ty] + (G.q ? 10 : 0); c.lapS = curLap(c); c.stops++; c.lastStop = P.full; setTyre(c.o, c.ty); P.st = P.man ? 'man' : 'out'; P.done = true; if (c.me && P.man) msg('Los!', 900); } return; }
   // Nicht auf den Vordermann in der Gasse auffahren
   const me = G.me, inBay = o => (o.pit.l || 0) > 1.75; // schon auf einem Standplatz, nicht mehr in der Fahrspur
   for (const o of G.cars) if (o !== c && o.pit && o.pit.st !== 'stop' && !o.pit.wait) {
@@ -707,7 +711,7 @@ function view(dt) {
 // Boxencrews: die eigene ab der Einfahrt, dazu die der Gegner in Sichtweite
 const crews = [0, 1, 2].map(() => makeCrew(scene, true));
 function crewView(dt) {
-  const want = G.race ? G.cars.filter(c => c.pit?.srv ? false : c.me ? c.pit && c.pit.st !== 'man' || c.pit && c.pit.d > 60 : c.pit && !c.pit.hold && (c.x - cam.position.x) ** 2 + (c.z - cam.position.z) ** 2 < 14400).sort((a, b) => !!b.me - !!a.me) : [], seen = new Set();
+  const want = G.race || G.q ? G.cars.filter(c => c.pit?.srv ? false : c.me ? c.pit && c.pit.st !== 'man' || c.pit && c.pit.d > 60 : c.pit && !c.pit.hold && (c.x - cam.position.x) ** 2 + (c.z - cam.position.z) ** 2 < 14400).sort((a, b) => !!b.me - !!a.me) : [], seen = new Set();
   const list = want.filter(c => { if (seen.has(c.tm) || !c.me && c.pit.done && c.pit.d > c.pit.b + 45) return false; seen.add(c.tm); return true; }).slice(0, O.gfx ? 3 : 2);
   for (const k of crews) if (k.car && !list.includes(k.car)) k.free();
   for (const c of list) { let k = crews.find(k => k.car === c); if (!k) { k = crews.find(k => !k.car); if (!k) continue; k.take(c, TEAMS[c.tm]); } const q = T.way(boxS(c), {}), l = T.pit.side * 3.1; k.update({ x: q.x - Math.sin(q.h) * l, y: q.y + .03, z: q.z + Math.cos(q.h) * l, h: q.h }, T.pit.side, dt); }
