@@ -42,10 +42,11 @@ const dyn = () => O.mode === 'race' && O.laps > 5;
 const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 
 /* ---------- Einstellungen ---------- */
-const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}));
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
+const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1, mb: CALM < 1 ? 0 : 1 }, store.get('opt', {}));
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('aids', 0)) { Object.assign(O, { as: 0, ab: 0, tc: 0, ln: 0, ag: 0 }); store.set('opt', O); store.set('aids', 1); } // einmalig: alle Fahrhilfen aus, danach gilt die eigene Wahl
 O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = { 120: 125, 85: 90, 55: 62 }[O.ls] || O.ls; if (O.cam !== 0) O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
-const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
+const SEG = { mb: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
 
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
@@ -547,7 +548,7 @@ function dot(x, c, f, r) { const [a, b] = mp(c.x, c.z); x.beginPath(); x.arc(a, 
 /* ---------- Darstellung ---------- */
 let camS = null, shake = 0; const tmp = {}, V = new THREE.Vector3(), cR = new THREE.Color('#ff2d20'), cY = new THREE.Color('#ffd21f'), cG = new THREE.Color('#25d366'), ob = new THREE.Object3D();
 // Bodenwellen und Randsteine: Räder folgen dem Untergrund, der Aufbau gedämpft hinterher
-const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1, gH = [0, 0, 0, 0];
+const gH = [0, 0, 0, 0];
 function ground(c, th, dt) {
   c.gy ??= 0; c.gp ??= 0; c.gr ??= 0; if (c !== G.me && G.me && (c.x - G.me.x) ** 2 + (c.z - G.me.z) ** 2 > 14400) { c.gy = c.gp = c.gr = 0; return null; }
   const e = wrapA(c.h - th), C = Math.cos(e), S = Math.sin(e), k = CALM * Math.min(1, .15 + c.v / 25); for (let i = 0; i < 4; i++) { const [x, , ] = WHEELS[i], z = WHEELS[i][1], s = c.s + x * C - z * S, l = c.lat + x * S + z * C; gH[i] = (c.pit ? T.bump(s, l) * .7 : T.surf(s, l)) * k; }
@@ -580,14 +581,16 @@ function ckData() {
   const p = G.me, i = Math.floor(mod(p.dist, T.L) / 40) - 1, r = G.ref?.[i], n = G.trace[i], has = r != null && n != null && p.dist > 0, d = has ? n - r : 0;
   return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', tp: tempTxt(p), tpc: tempCol(p), nc: flagUI.k === 'ye' ? '#ffd21f' : flagUI.k === 'rd' ? '#ff4038' : '', note: flagUI.k === 'rd' ? 'ROT' : flagUI.k === 'sc' ? (G.fl.sc?.st === 'vsc' ? 'VSC' : 'SC') : flagUI.k === 'ye' ? 'GELB' : p.burst != null ? 'PLATTEN' : p.dmg > .05 ? `FLÜGEL ${dpc(p)}%` : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };
 }
+const blur = makeBlur(rd), MB = [[0, 0], [.007, .035], [.014, .07]]; // Belichtungszeit in s, größte Verwischung als Anteil der Bildbreite
+function motion(ck) { if (O.mb && G.on && G.me && !(G.me.pit && !G.me.pit.man && G.me.v < 6)) blur.draw(G.me, G.cars, cam, ck, ...MB[O.mb]); }
 function paintFrame(dt = .016) {
   for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), f = d > (u.far.visible ? LOD - 4 : LOD); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
     // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
-    const gl = rd.getContext(), sm = rd.shadowMap; gl.depthRange(0, .02); sm.autoUpdate = ckSh = !ckSh; /* Schatten im Cockpit nur jedes zweite Bild neu */ rd.render(ck.scene, ck.cam); sm.autoUpdate = true; rd.autoClear = false; gl.depthRange(.02, 1); rd.render(scene, cam);
+    const gl = rd.getContext(), sm = rd.shadowMap; gl.depthRange(0, .02); sm.autoUpdate = ckSh = !ckSh; /* Schatten im Cockpit nur jedes zweite Bild neu */ rd.render(ck.scene, ck.cam); sm.autoUpdate = true; rd.autoClear = false; gl.depthRange(.02, 1); rd.render(scene, cam); gl.depthRange(0, 1); motion(ck);
     gl.depthRange(0, .02); sm.autoUpdate = false; ck.cam.layers.set(1); rd.render(ck.scene, ck.cam); ck.cam.layers.set(0); sm.autoUpdate = true; gl.depthRange(0, 1); rd.autoClear = true; ck.fit(SW, SH); }
-  else rd.render(scene, cam);
+  else { rd.render(scene, cam); motion(null); }
 }
 // Tropfen auf dem Visier
 const dr = []; let drT = 0; function drops(dt, p) {

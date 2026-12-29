@@ -21,6 +21,7 @@ Die Seite im Browser öffnen. Am iPhone in Safari „Teilen“ und „Zum Home-B
 | `gegner.js` | Verhalten und Strategie der Gegner |
 | `reifen.js` | Reifentemperatur |
 | `effekte.js` | Rauch, Staub, Funken, glühende Bremsen |
+| `bewegung.js` | Bewegungsunschärfe |
 | `tracks/` | eine Datei je Strecke |
 
 Kein Bauschritt nötig. Lokal testen: `python3 -m http.server` im Ordner starten und `http://localhost:8000` öffnen.
