@@ -157,7 +157,7 @@ function start() {
   flagsReset(); fxReset(); for (const c of G.cars) tempStep(c, 0, 0, 0, G.w.wet);
   if (!race) loadGhost(); else { const b = store.get(recKey()); G.ref = b?.tr || null; G.refS = b?.s || null; } inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = G.race && G.w.wet > .12 && O.cars > 12 ? 1 : 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l2', heavy: 'w2' }[O.wx]}`; // l2, w2: seit der strengeren Nasshaftung, ältere Regenbestzeiten zählen nicht mehr
 /* Wetter für Menü und Rennen festlegen */
@@ -635,7 +635,9 @@ function motion(ck) { if (O.mb && G.on && G.me && !(G.me.pit && !G.me.pit.man &&
 function paintFrame(dt = .016) {
   { const dim = sun.intensity < 1.2 && G.on; sun.shadow.autoUpdate = !dim; if (dim && !(shN = (shN + 1) % 3)) sun.shadow.needsUpdate = true; } // unter dichten Wolken sind Schatten kaum zu sehen: nur jedes dritte Bild neu
   if (O.mb && G.on) blur.mark(G.cars, scene);
-  for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), ld = eco ? LOD * .7 : LOD, f = d > (u.far.visible ? ld - 4 : ld); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
+  // Volle Einzelheiten nur für die nächsten Autos, im dichten Feld bekommen die übrigen das einfachere Modell
+  const LN = G.cars.filter(c => c.o.userData.far).map(c => ({ c, d: cam.position.distanceTo(c.o.position) })).sort((a, b) => (a.d - (a.c.o.userData.near.visible ? 3 : 0)) - (b.d - (b.c.o.userData.near.visible ? 3 : 0))), nMax = eco ? 4 : 6;
+  for (const [i, { c, d }] of LN.entries()) { const u = c.o.userData, ld = eco ? LOD * .7 : LOD, f = i >= nMax || d > (u.far.visible ? ld - 4 : ld); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
     // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
