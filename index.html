@@ -69,7 +69,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .flat #menu .pane{gap:11px;padding-top:12px;width:min(420px,58%)}.flat #menu h1{font-size:34px}
 </style>
 <main id="menu" hidden><div class="pane">
-  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 29.12.2026, 23:25</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 29.12.2026, 23:29</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
   <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
   <div class="trk" id="trk"></div>
   <div class="seg" id="o-mode"></div>
@@ -96,7 +96,7 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
   </details>
   <details><summary>Anleitung</summary>
     <p>Qualifying: Ist als Startplatz „Quali“ gewählt, fährst du zuerst bis zu vier Runden allein auf der Strecke. Die beste gültige Runde bestimmt deinen Startplatz. Nach einer schnellen Runde sind die Reifen heiß: Fahr eine Runde locker zum Abkühlen oder hol dir an der Box frische. Über Pause kannst du früher beenden. Den Reifen fürs Rennen wählst du danach.</p>
-    <p>Tastatur: Pfeile oder <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, in der Boxengasse <kbd>1</kbd> bis <kbd>5</kbd> für die Reifen und <kbd>6</kbd> für den Flügel, <kbd>R</kbd> Rückblende, <kbd>C</kbd> Kamera, <kbd>P</kbd> Pause, <kbd>F</kbd> Vollbild.</p>
+    <p>Tastatur: Pfeile oder <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, in der Boxengasse <kbd>1</kbd> bis <kbd>5</kbd> für die Reifen und <kbd>6</kbd> für den Flügel, <kbd>R</kbd> Rückblende, <kbd>P</kbd> Pause, <kbd>F</kbd> Vollbild.</p>
     <p>Handy: Auf der ganzen linken Bildschirmhälfte lenkst du, indem du den Daumen aufsetzt und seitlich ziehst. Rechts sind Gas und Bremse. Für einen Boxenstopp fährst du einfach in die Boxeneinfahrt. Die Reifen wählst du in der Boxengasse, vom Einsetzen des Limiters bis zu deinem Standplatz. Der grüne Punkt markiert die schnellste Mischung. Zum Stopp hältst du dich nach Kurve 9 rechts und bremst bis zur Limitlinie auf 80 km/h, sonst gibt es 5 Sekunden Strafe. Ab der Linie fährt das Auto selbst: Tempo, Anhalten und Ausfahrt. DRS öffnet von selbst, wenn du in einer DRS-Zone höchstens eine Sekunde hinter dem Vordermann bist, ab der zweiten Runde und nur im Trockenen. Gamepad: linker Stick und Schultertasten, falls dein Browser es freigibt.</p>
     <p>Pflichtstopp: Im trockenen Rennen musst du mindestens zwei verschiedene Trockenmischungen fahren (Soft, Medium, Hart), sonst wirst du disqualifiziert. Solange der Stopp offen ist, steht rechts der Hinweis „Pflichtstopp offen“. Wer im Rennen Inter oder Regenreifen verwendet, ist davon befreit.</p>
     <p>Wetter: Rennen über mehr als fünf Runden haben wechselndes Wetter. Slicks sind bis zu einer feuchten Strecke am schnellsten, danach Inter, bei viel Wasser Regenreifen. Nach dem Regen trocknet zuerst die Ideallinie ab, daneben bleibt es länger rutschig.</p>
@@ -215,7 +215,7 @@ body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{r
   <div id="btns"><span id="drs">DRS</span><span id="pith" hidden></span><div id="boxp" hidden role="group" aria-label="Reifen für den Boxenstopp"></div></div>
   <div id="pitst" class="num" hidden></div>
   <div id="rc" class="num" role="status" hidden></div>
-  <div id="btn2"><button class="b" id="b-rew">Zurück</button><button class="b" id="b-cam">Kamera</button><button class="b" id="b-pau">Pause</button><button class="b fsb" id="b-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></div>
+  <div id="btn2"><button class="b" id="b-rew">Zurück</button><button class="b" id="b-pau">Pause</button><button class="b fsb" id="b-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></div>
 </div>
 <div id="over" hidden></div>
 <div id="load"><h1>Scheitelpunkt GP</h1><p id="lp">Strecke wird aufgebaut …</p></div>

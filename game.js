@@ -47,7 +47,7 @@ const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
 const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}), { mb: 0, as: 0, ab: 0, ln: 0, ag: 0 }); // keine Fahrhilfen
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('quali', 0)) { O.grid = 3; store.set('opt', O); store.set('quali', 1); } // einmalig: Startplatz über das Qualifying, danach gilt die eigene Wahl
-O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = 90; O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
+O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = 90; O.cam = 3; // nur Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
 const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[3, 'Quali'], [0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']] };
 
 /* ---------- Szene ---------- */
@@ -103,8 +103,8 @@ addEventListener('resize', resize); screen.orientation?.addEventListener?.('chan
 
 /* ---------- Eingabe ---------- */
 const key = {}, inp = { steer: 0, thr: 0, brk: 0 }, tch = { steer: 0, gas: 0, brk: 0 };
-const press = { box: () => boxCall(), boxc: () => boxCall(), rew: () => rewind(), cam: () => { camMode = camMode ? 0 : 3; O.cam = camMode; store.set('opt', O); camUI(); }, pau: () => pause() };
-const KM = { KeyB: 'box', KeyR: 'rew', KeyC: 'cam', KeyP: 'pau', KeyF: 'fs', Escape: 'pau' };
+const press = { box: () => boxCall(), boxc: () => boxCall(), rew: () => rewind(), pau: () => pause() };
+const KM = { KeyB: 'box', KeyR: 'rew', KeyP: 'pau', KeyF: 'fs', Escape: 'pau' };
 addEventListener('keydown', e => { if (!G.on || e.ctrlKey || e.metaKey) return; if (G.paused) { if ((e.code === 'KeyP' || e.code === 'Escape') && !G.done) resume(); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && KM[e.code]) press[KM[e.code]](); const dg = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (dg && !$('boxp').hidden) boxPick('SMHIW'[dg[1] - 1]); if (/6$/.test(e.code) && !$('boxp').hidden) wingPick(); key[e.code] = 1; });
 addEventListener('keyup', e => { key[e.code] = 0; }); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.on && !G.paused) pause(); });
@@ -117,7 +117,7 @@ $('m-fs').onclick = toggleFull; press.fs = toggleFull;
   hud.addEventListener('touchend', e => { e.preventDefault(); for (const t of e.changedTouches) { const b = down.get(t.identifier); down.delete(t.identifier); if (b && !b.disabled && at(t) === b) b.click(); } }, { passive: false });
   hud.addEventListener('touchcancel', e => { for (const t of e.changedTouches) down.delete(t.identifier); });
   for (const n of ['selectstart', 'dragstart', 'gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), { passive: false }); }
-for (const k of ['rew', 'cam', 'pau', 'fs']) $('b-' + k).onclick = e => { press[k](); e.currentTarget.blur(); };
+for (const k of ['rew', 'pau', 'fs']) $('b-' + k).onclick = e => { press[k](); e.currentTarget.blur(); };
 const hold = (el, f) => { const id = new Set(); el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } id.add(e.pointerId); f(1); el.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { id.delete(e.pointerId); if (!id.size) { f(0); el.classList.remove('on'); } }); };
 hold($('gas'), v => tch.gas = v); hold($('brk'), v => tch.brk = v);
 { // Lenken: ganze linke Bildschirmhälfte, unsichtbar
@@ -130,7 +130,7 @@ let padB = {};
 function readInput(dt) {
   let s = (key.ArrowRight || key.KeyD ? 1 : 0) - (key.ArrowLeft || key.KeyA ? 1 : 0), th = key.ArrowUp || key.KeyW ? 1 : 0, br = key.ArrowDown || key.KeyS ? 1 : 0, an = false;
   if (tch.steer) { s = Math.sign(tch.steer) * Math.abs(tch.steer) ** mix(1.2, 1.55, smooth(25, 80, G.me?.v || 0)); an = true; } else if (TOUCH && !s) an = true; th = Math.max(th, tch.gas); br = Math.max(br, tch.brk);
-  try { const g = [...navigator.getGamepads()].find(Boolean); if (g) { const a = g.axes[0] || 0; if (Math.abs(a) > .06) { s = Math.sign(a) * ((Math.abs(a) - .06) / .94) ** 1.4; an = true; } const b = i => g.buttons[i]?.value || 0; th = Math.max(th, b(7)); br = Math.max(br, b(6)); for (const [i, n] of [[3, 'cam'], [1, 'rew'], [12, 'boxc'], [9, 'pau']]) { const d = b(i) > .5; if (d && !padB[i]) press[n](); padB[i] = d; } } } catch { }
+  try { const g = [...navigator.getGamepads()].find(Boolean); if (g) { const a = g.axes[0] || 0; if (Math.abs(a) > .06) { s = Math.sign(a) * ((Math.abs(a) - .06) / .94) ** 1.4; an = true; } const b = i => g.buttons[i]?.value || 0; th = Math.max(th, b(7)); br = Math.max(br, b(6)); for (const [i, n] of [[1, 'rew'], [12, 'boxc'], [9, 'pau']]) { const d = b(i) > .5; if (d && !padB[i]) press[n](); padB[i] = d; } } } catch { }
   if (an) inp.steer += (s - inp.steer) * (1 - Math.exp(-dt / .022)); else { const rate = s === 0 || s * inp.steer < 0 ? 8 : 4; inp.steer += clamp(s - inp.steer, -rate * dt, rate * dt); }
   if (O.ag && !br) th = 1; inp.thr += clamp(th - inp.thr, -8 * dt, 6 * dt); inp.brk += clamp(br - inp.brk, -10 * dt, 8 * dt);
 }
@@ -158,7 +158,7 @@ function start() {
   flagsReset(); fxReset(); for (const c of G.cars) tempStep(c, 0, 0, 0, G.w.wet); if (ql) qualiSetup(G.me);
   if (!race && !ql) loadGhost(); else { const b = store.get(recKey()); G.ref = b?.tr || null; G.refS = b?.s || null; } inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race && !ql; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = G.race && G.w.wet > .12 && O.cars > 12 ? 1 : 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : ql ? `Qualifying: bis zu ${QN} Runden, die beste zählt` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  dr.length = 0; dropGL.fill(dr); haze = 0; camMode = 3; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = G.race && G.w.wet > .12 && O.cars > 12 ? 1 : 0; ecoW = 8; cpuW = 0; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : ql ? `Qualifying: bis zu ${QN} Runden, die beste zählt` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l2', heavy: 'w2' }[O.wx]}`; // l2, w2: seit der strengeren Nasshaftung, ältere Regenbestzeiten zählen nicht mehr
 /* Wetter für Menü und Rennen festlegen */
