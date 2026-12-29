@@ -53,7 +53,7 @@ function redGo() {
   G.cars.forEach(c => { if (c.out) { c.gone = true; c.v = 0; } });
   R.forEach((c, g) => {
     const down = Math.max(0, lead - c.laps - 1), t = c.me ? G.red.ty : suggest(c), neu = t !== c.ty || c.wear > .02; if (neu) { c.ty = t; c.used = (c.used || '') + t; c.wear = 0; }
-    Object.assign(c, { dist: (n - down) * T.L - 13 - g * 8, laps: n - down - 1, lat: g % 2 ? 2.8 : -2.8, v: 0, vy: 0, r: 0, st: 0, ax: 0, ay: 0, pit: null, box: null, dmg: 0, fd: 0, rd: 0, burst: null, ww: 0, spin: null, yaw: 0, e: null, def: null, pv: 0, off: false, offD: null, inval: true, next: false, rst: true, tt: TSTART[c.ty] + 6, stuck: 0, stuck2: 0, drs: false, br: 0 });
+    Object.assign(c, { dist: (n - down) * T.L - 13 - g * 8, laps: n - down - 1, lat: g % 2 ? 2.8 : -2.8, v: 0, vy: 0, r: 0, st: 0, ax: 0, ay: 0, pit: null, box: null, dmg: 0, fd: 0, rd: 0, burst: null, ww: 0, spin: null, yaw: 0, e: null, def: null, pv: 0, off: false, offD: null, inval: true, next: false, rst: true, passT: [], tt: TSTART[c.ty] + 6, stuck: 0, stuck2: 0, drs: false, br: 0 });
     c.s = mod(c.dist, T.L); c.lat0 = c.lat; const a = T.at(c.s, c.lat); c.x = a.x; c.z = a.z; c.h = a.h; setTyre(c.o, c.ty);
   });
   Object.assign(G.fl, { y: [], sc: null, fr: null, on: 0, last: G.t }); Object.assign(G, { red: null, state: 'lights', lt: 0, lit: 0, hold: .6 + Math.random() * 2, snaps: [], give: null, launch: 0, freeze: 0 }); inp.steer = inp.thr = inp.brk = 0; camS = null; fxReset();

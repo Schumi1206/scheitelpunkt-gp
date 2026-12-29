@@ -92,7 +92,7 @@ function applyWx(w) {
   sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.98, 1.2, g); /* bei Wolken und Regen heller belichten, damit das Bild gleich hell bleibt */ const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
   m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); m.dryMesh.visible = false; uDry.value = w.dry;
   rain.visible = w.rain > .03; rain.material.opacity = .14 + .3 * w.rain; rain.geometry.setDrawRange(0, 2 * Math.round(1100 * clamp(w.rain * 1.05, .1, 1)));
-  uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; T.refl.visible = w.wet > .12; if (G.me) uRoadY.value = G.me.o.position.y - .03;
+  uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; T.refl.visible = w.wet > .12 && eco < 2; if (G.me) uRoadY.value = G.me.o.position.y - .03;
   { const k = w.rain; sky.userData.grey.material.color.setRGB(mix(1, .74, k), mix(1, .77, k), mix(1, .8, k)); scene.fog.color.multiplyScalar(mix(1, .86, k)); }
   // Im Sprühnebel der Vorderleute sinkt die Sicht
   { const p = G.me; let h = 0; if (p && G.on && w.wet > .1) for (const c of G.cars) if (c !== p && !c.pit && !c.gone) { const dx = c.x - p.x, dz = c.z - p.z, f = dx * Math.cos(p.h) + dz * Math.sin(p.h), l = Math.abs(dz * Math.cos(p.h) - dx * Math.sin(p.h)); if (f > 3 && f < 75 && l < 7) h = Math.max(h, (1 - f / 75) * (1 - l / 9) * clamp(c.v / 65, 0, 1) * smooth(.1, .85, w.wet)); } haze += (h - haze) * .06; if (haze > .01) { scene.fog.near = mix(scene.fog.near, 4, haze); scene.fog.far = mix(scene.fog.far, 130, Math.sqrt(haze)); scene.fog.color.lerp(cHz, haze * .6); } }
@@ -156,7 +156,7 @@ function start() {
   flagsReset(); fxReset(); for (const c of G.cars) tempStep(c, 0, 0, 0, G.w.wet);
   if (!race) loadGhost(); else { const b = store.get(recKey()); G.ref = b?.tr || null; G.refS = b?.s || null; } inp.steer = inp.thr = inp.brk = 0; camS = null;
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
-  dr.length = 0; haze = 0; $('drops').hidden = true; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
+  dr.length = 0; haze = 0; $('drops').hidden = true; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; eco = 0; ecoW = 8; wait0 = 0; cut = null; warm(); snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
 const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l2', heavy: 'w2' }[O.wx]}`; // l2, w2: seit der strengeren Nasshaftung, ältere Regenbestzeiten zählen nicht mehr
 /* Wetter für Menü und Rennen festlegen */
@@ -279,7 +279,7 @@ function giveBack() {
 let rcT = 0; function rc(k, a, b, ms = 2600) { $('msg').className = ''; const e = $('rc'), h = `<i class="${k}"></i><div><b></b><span></span></div>`; if (rc.k !== k) { e.innerHTML = h; rc.k = k; } e.querySelector('b').textContent = a; e.querySelector('span').textContent = b; e.className = 'num ' + k; e.hidden = false; clearTimeout(rcT); rcT = setTimeout(() => e.hidden = true, ms); }
 function follow(c) { const l = T.locate(c.x, c.z, c.s), d = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; if (c.me) paceStep(c, d, G.dt); advance(c, d); }
 function advance(c, d) {
-  const a = c.dist; c.dist += d; const L = T.L;
+  const a = c.dist; c.dist += d; const L = T.L; if (G.race && d > 0 && c.dist > 0) { const P = c.passT ||= []; for (let i = Math.max(0, Math.floor(a / 50) + 1); i * 50 <= c.dist; i++) P[i] = G.t - G.dt * (c.dist - i * 50) / d; }
   if (c.me && d > 0 && c.dist > 0 && Math.floor(a / L) === Math.floor(c.dist / L)) { const x0 = mod(a, L), x1 = mod(c.dist, L); for (let i = Math.floor(x0 / 40) + 1; i * 40 <= x1; i++) G.trace[i] = G.t - c.t0 - G.dt * (x1 - i * 40) / d; } // Zeit alle 40 m, genau auf den Punkt gerechnet
   if (c.dist > 0) { const p = (c.dist % L) / L, sn = Math.min(2, Math.floor(p * 3)); if (c.me && sn !== c.sn) { if (c.sn != null && c.dist > 5) sector(c, c.sn); c.sn = sn; } }
   const n = Math.floor(c.dist / L); if (n > c.laps || (n === 0 && a < 0 && c.dist >= 0)) {
@@ -540,7 +540,10 @@ function step(dt) {
 }
 const c3 = x => x.toFixed(2);
 function rewind() { if (!G.race || G.state !== 'go' || G.me.fin != null) return; if (!G.rews) return msg('Keine Rückblende mehr übrig', 1300); if (G.snaps.length < 8) return; G.rews--; const s = G.snaps[Math.max(0, G.snaps.length - 21)]; G.t = s.t; if (s.tr) { G.trace = s.tr; if (G.bestTr === s.tr) G.bestTr = null; if (G.lastTr === s.tr) G.lastTr = null; } G.fl = JSON.parse(s.fl); fxReset(); G.snaps.length = Math.max(0, G.snaps.length - 20); G.cars.forEach((c, i) => { const ty = c.ty; const bo = c.burst; const z = s.c[i]; Object.assign(c, z); c.offD = null; c.tH = []; c.pit = z.pit && { ...z.pit }; c.spin = z.spin && { ...z.spin }; c.e = z.e && { ...z.e }; c.hurt = 0; c.offD = null; c.off = false; G.give = null; c.sec = [...c.sec]; if (ty !== c.ty || bo !== c.burst) setTyre(c.o, c.ty, c.burst); }); camS = null; G.freeze = .7; msg(`5 Sekunden zurück, noch ${G.rews}×`, 1400); }
-const order = () => [...G.cars].sort((a, b) => !!a.out - !!b.out || a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.dist - a.dist);
+const order = () => [...G.cars].sort((a, b) => !!a.out - !!b.out || (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.dist - a.dist)); // Ausgefallene immer ganz hinten
+/* Zeitabstand: wie lange ist es her, dass a dort war, wo c jetzt ist? Alle 50 m wird je Auto die Uhrzeit gemerkt (c.passT) */
+function gapT(a, c) { const x = c.dist / 50, i = Math.floor(x), p = a.passT?.[i], q = a.passT?.[i + 1]; if (a.dist < c.dist) return 0; if (c.dist < 0 || p == null || G.t < p) return (a.dist - c.dist) / Math.max(25, T.L / lapSec()); return Math.max(0, G.t - (q != null && q >= p ? mix(p, q, x - i) : p + (x - i) * 50 / Math.max(15, a.v))); }
+const gapS = (a, c) => a.dist - c.dist >= T.L ? `+${Math.floor((a.dist - c.dist) / T.L)} Rd.` : '+' + gapT(a, c).toFixed(1);
 function finish() { const p = G.me; if (p.dt) { p.pen += p.dt.k === 'DT' ? 20 : 30; p.dt = null; } msg('Zielflagge', 2500); G.endT = 3.2; }
 function results() {
   G.done = G.paused = true; snd.quiet(); const p = G.me, est = c => (c.fin ?? G.t + (G.laps * T.L - c.dist) / (T.L / (T.prof.time / PACE[O.ai]))) + c.pen, R = G.cars.map(c => ({ c, t: est(c), dq: !!c.dsq || needs2(c) && !c.out, out: !!c.out })).sort((a, b) => a.out - b.out || (a.out ? b.c.dist - a.c.dist : 0) || a.dq - b.dq || a.t - b.t), pos = R.findIndex(r => r.c === p) + 1, fl = Math.min(...G.cars.map(c => c.best ?? 1e9));
@@ -566,11 +569,11 @@ function hud(dt) {
   $('ty').innerHTML = `<span style="color:${TYC[p.ty]}">${p.ty} ${Math.round(100 - p.wear * 100)} % <b style="color:${tempCol(p)}">${tempTxt(p)}</b></span><span>${p.burst != null ? 'Reifenplatzer' : p.dt ? (p.dt.k === 'DT' ? 'Durchfahrt offen' : 'Stop-and-go') : p.dmg > .05 ? `Flügel ${dpc(p)} %` : p.pen ? `Strafe ${p.pen} s` : p.warn ? `Strikes ${p.warn}` : TY[p.ty].n}</span>`;
   [...$('secs').children].forEach((e, i) => e.style.background = ['#476052', '#54d17a', '#ffd21f', '#ff5a1f'][p.secs[i]]);
   set('ll', fmt(p.lastLap)); $('ll').style.color = p.lastBad ? '#ff8a5c' : ''; set('lll', p.lastBad ? 'Ungültig' : 'Letzte'); set('bl', fmt(G.race ? p.best : G.sessBest ?? p.best));
-  if (G.race) { const a = ord[me - 1], b = ord[me + 1], q = a || b; set('dl', a ? 'Vor dir' : 'Hinter dir'); set('dv', q ? (Math.abs(q.dist - p.dist) / Math.max(15, p.v)).toFixed(1) + ' s' : '–'); }
+  if (G.race) { const a = ord[me - 1], b = ord[me + 1], q = a || b; set('dl', a ? 'Vor dir' : 'Hinter dir'); const g = !q || q.out ? '–' : a ? gapS(a, p).slice(1) : gapS(p, b).slice(1); set('dv', g + (/^[\d.]+$/.test(g) ? ' s' : '')); }
   else { set('dl', 'Zur Bestzeit'); const d = deltaNow(p); set('dv', d != null && run ? (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2) : '–'); }
   if (G.race) {
     const max = (SH < 480 ? 5 : SW < 760 ? 7 : 12) - (fu ? 1 : 0), from = clamp(me - (max >> 1), 0, Math.max(0, G.cars.length - max)), L = ord[0];
-    $('tower').innerHTML = `<h2>P${me + 1} &nbsp; Runde ${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}</h2>${fu ? `<p class="fl ${flagUI.k}">${fu}</p>` : ''}` + ord.slice(from, from + max).map((c, i) => `<div class="${c === p ? 'me' : ''}"><span>${from + i + 1}</span><i style="background:${c.sw}"></i><span>${esc(c.code)}</span><em>${c.out ? 'Aus' : c.pit ? 'Box' : c.burst != null ? 'Platt' : c === L ? 'Führt' : c.fin != null && L.fin != null ? '+' + (c.fin - L.fin).toFixed(1) : '+' + ((L.dist - c.dist) / 58).toFixed(1)}</em><u style="border-color:${TYC[c.ty]}"></u></div>`).join('');
+    $('tower').innerHTML = `<h2>P${me + 1} &nbsp; Runde ${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}</h2>${fu ? `<p class="fl ${flagUI.k}">${fu}</p>` : ''}` + ord.slice(from, from + max).map((c, i) => `<div class="${c === p ? 'me' : ''}"><span>${from + i + 1}</span><i style="background:${c.sw}"></i><span>${esc(c.code)}</span><em>${c.out ? 'Aus' : c.pit ? 'Box' : c.burst != null ? 'Platt' : c === L ? 'Führt' : c.fin != null && L.fin != null ? '+' + (c.fin - L.fin).toFixed(1) : gapS(L, c)}</em><u style="border-color:${TYC[c.ty]}"></u></div>`).join('');
   }
   if (G.race || G.w.rain > .1) { const q = `${WX.icon(G.cls)}<div><b>${WX.names[G.cls]}</b><span>Strecke ${WX.track(WX.line(G.w))}</span>${dyn() ? `<span>${WX.forecast(G.wxa, G.t, lapSec())}</span>` : ''}</div>`; if (hud.w !== q) $('wx').innerHTML = hud.w = q; } $('wx').hidden = !G.race && G.w.rain <= .1;
   { let y; if (SW < SH) { const e = $('wx').hidden || $('wx').parentNode !== $('hud') ? $('map') : $('wx'); y = e.offsetTop + e.offsetHeight + 6; }
@@ -610,10 +613,15 @@ function debrisStep(dt) {
   if (!DB.m.visible) return; let on = false; DB.l.forEach((d, i) => { if (!d) return; d.t -= dt; if (d.t <= 0) { DB.l[i] = null; ob.scale.setScalar(0); } else { on = true; d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; const k = Math.exp(-dt * (d.y <= d.y0 ? 3.5 : .5)); d.vx *= k; d.vz *= k; if (d.y < d.y0) { d.y = d.y0; d.vy = Math.abs(d.vy) > 1 ? Math.abs(d.vy) * .3 : 0; d.w *= .5; d.b *= .6; } d.a += d.w * dt; ob.position.set(d.x, d.y, d.z); ob.rotation.set(d.b, d.a, d.y > d.y0 ? d.a * .7 : 0); ob.scale.setScalar(d.s * Math.min(1, d.t)); } ob.updateMatrix(); DB.m.setMatrixAt(i, ob.matrix); }); DB.m.instanceMatrix.needsUpdate = true; if (!on) DB.m.visible = false;
 }
 // Gischt nach Wassermenge und Tempo, im Kies als Staub; Regenlicht blinkt bei Nässe
+/* Vor dem Start alle Regenshader einmal übersetzen, sonst ruckelt es beim ersten Regentropfen */
+function warm() {
+  if (!G.race || !(dyn() || G.w.wet > 0)) return; const L = [], on = o => { if (o && !o.visible) { L.push(o); o.visible = true; } };
+  on(T.refl); on(rain); for (const c of G.cars) { c.sps.forEach(on); on(c.rl); on(c.rr); on(c.mr); } try { rd.compile(scene, cam); rd.setRenderTarget(ck.rt); rd.compile(scene, cam); } finally { rd.setRenderTarget(null); L.forEach(o => o.visible = false); }
+}
 function spray(c, dt) {
-  const o = c.o, d = cam.position.distanceTo(o.position), w = G.w ? lw(c) : 0, dust = c.sf === 'gravel', a = dust ? clamp(c.v / 60, 0, .4) : clamp((c.v - 10) / 48, 0, 1) * smooth(.05, .75, w), n = d > 260 ? 0 : d > 90 ? 1 : 3;
+  const o = c.o, d = cam.position.distanceTo(o.position), w = G.w ? lw(c) : 0, dust = c.sf === 'gravel', a = dust ? clamp(c.v / 60, 0, .4) : clamp((c.v - 10) / 48, 0, 1) * smooth(.05, .75, w), n = d > 220 ? 0 : d > (eco ? 60 : 80) ? 1 : eco ? 2 : 3;
   c.sps.forEach((s, k) => { s.visible = k < n && a > .02; if (!s.visible) return; const q = (.75 + .35 * w) * (.8 + c.v / 160), f = 1 + .13 * Math.sin(performance.now() * .013 + k * 2 + c.v); s.scale.set((2.9 + k * 1.9) * q * f, (1.7 + k * 1.25) * q * f, 1); s.position.x = -3 - k * (2.2 + c.v * .022); s.position.y = s.scale.y * .47; s.material.map = sprayTs[(performance.now() * .011 + k * 1.7 + c.s * .05 | 0) & 3]; s.material.opacity = Math.min(.95, a * [.95, .8, .6][k]) * (n === 1 ? 1.15 : 1) * (c.me && camMode !== 3 ? .38 : 1); s.material.color.set(dust ? '#d9c59c' : '#e6ecef'); });
-  const wet = G.w && G.w.wet > .12 && G.on, on = wet && d < 420 && performance.now() * .004 % 1 < .55; c.rl.visible = on; c.rr.visible = on && d < 120; c.rr.material.opacity = smooth(.15, .7, w) * .8; c.mr.visible = !!G.w && G.w.wet > .12 && d < 130 && !c.pit;
+  const wet = G.w && G.w.wet > .12 && G.on, on = wet && d < 420 && performance.now() * .004 % 1 < .55; c.rl.visible = on; c.rr.visible = on && d < 120; c.rr.material.opacity = smooth(.15, .7, w) * .8; c.mr.visible = !!G.w && G.w.wet > .12 && d < (eco ? 55 : 90) && eco < 2 && !c.pit;
 }const yAx = new THREE.Vector3(0, 1, 0), xAx = new THREE.Vector3(1, 0, 0), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(); let ckLook = 0;
 let ck, ckKey = '';
 function mkCk() { const nm = nmOf(0, 0), k = TEAMS[0].join() + nm; if (k === ckKey) return; ckKey = k; ck?.free(); ck = buildCockpit(TEAMS[0][1], TEAMS[0][2], rd, TEAMS[0][3], nm); $('ckd').replaceChildren(ck.cv); } mkCk();
@@ -624,8 +632,9 @@ function ckData() {
 const blur = makeBlur(rd), MB = [[0, 0], [.007, .035], [.014, .07]]; // Belichtungszeit in s, größte Verwischung als Anteil der Bildbreite
 function motion(ck) { if (O.mb && G.on && G.me && !(G.me.pit && !G.me.pit.man && G.me.v < 6)) blur.draw(G.me, G.cars, cam, ck, ...MB[O.mb]); }
 function paintFrame(dt = .016) {
+  { const dim = sun.intensity < 1.2 && G.on; sun.shadow.autoUpdate = !dim; if (dim && !(shN = (shN + 1) % 3)) sun.shadow.needsUpdate = true; } // unter dichten Wolken sind Schatten kaum zu sehen: nur jedes dritte Bild neu
   if (O.mb && G.on) blur.mark(G.cars, scene);
-  for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), f = d > (u.far.visible ? LOD - 4 : LOD); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
+  for (const c of G.cars) { const u = c.o.userData; if (!u.far) continue; const d = cam.position.distanceTo(c.o.position), ld = eco ? LOD * .7 : LOD, f = d > (u.far.visible ? ld - 4 : ld); u.far.visible = f; u.near.visible = !f; const lo = d > (u.lo ? 13 : 15); if (!f && lo !== !!u.lo) { u.lo = lo; setTyre(c.o, ...(u.ty || [c.ty])); } }
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
     // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
@@ -634,6 +643,14 @@ function paintFrame(dt = .016) {
   else { rd.render(scene, cam); motion(null); }
 }
 // Tropfen auf dem Visier
+/* Zwei fertige Tropfenbilder, die nur noch gestempelt werden. Der große wirkt wie eine kleine Linse: oben dunkel (Boden), unten hell (Himmel), mit Glanzpunkt */
+const DROP = (() => {
+  const mk = f => { const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.translate(24, 24); x.scale(24 / 1.12, 24 / 1.12); f(x); return c; }, arc = (x, a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  return {
+    s: mk(x => { x.fillStyle = 'rgba(228,236,240,.42)'; arc(x, 0, 0, 1); x.fillStyle = 'rgba(20,27,31,.3)'; arc(x, 0, -.35, .6); }),
+    b: mk(x => { const g = x.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, 'rgba(26,34,36,.6)'); g.addColorStop(.42, 'rgba(92,110,104,.36)'); g.addColorStop(.62, 'rgba(190,206,214,.42)'); g.addColorStop(1, 'rgba(244,249,251,.72)'); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, .92, 1.08, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.8)'; arc(x, -.32, -.4, .17); })
+  };
+})();
 const dr = []; let drT = 0; function drops(dt, p) {
   const e = $('drops'), r = camMode === 3 ? Math.min(1, G.w.rain * .85 + haze * 1.1 * smooth(.1, .7, G.w.wet)) : 0; if (r < .05 && !dr.length || camMode !== 3) { dr.length = 0; if (!e.hidden) e.hidden = true; return; }
   e.hidden = false; drT -= dt; if (drT > 0) return; const st = .05; drT = st; const W = 720, H = 340; if (e.width !== W) { e.width = W; e.height = H; } const x = e.getContext('2d'), sp = Math.min(1, p.v / 75); x.clearRect(0, 0, W, H);
@@ -644,9 +661,7 @@ const dr = []; let drT = 0; function drops(dt, p) {
     const d = dr[i]; d.l -= st; const big = d.r > 2.8; if (d.l < 0) d.a -= st * (big ? 1.1 : 2.4) * (.5 + sp); const cx = (d.x - W / 2) / W, cy = (d.y - H * .56) / H, run = big ? sp * sp * 9 * d.r / 5 : sp * 1.2; const vx = cx * run * 2.6, vy = cy * run * 1.6 + (big ? (1 - sp) * d.r * .35 * Math.random() : 0); d.tx = mix(d.tx, vx, .4); d.ty = mix(d.ty, vy, .4); d.x += d.tx; d.y += d.ty;
     if (d.a <= 0 || d.x < -14 || d.x > W + 14 || d.y < -14 || d.y > H + 14) { dr.splice(i, 1); continue; }
     const tl = Math.hypot(d.tx, d.ty); if (big && tl > .7) { x.strokeStyle = `rgba(214,226,232,${.2 * d.a})`; x.lineWidth = d.r * 1.15; x.beginPath(); x.moveTo(d.x, d.y); x.lineTo(d.x - d.tx * 6, d.y - d.ty * 6); x.stroke(); }
-    if (!big) { x.fillStyle = `rgba(228,236,240,${.42 * d.a})`; x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); x.fillStyle = `rgba(20,27,31,${.3 * d.a})`; x.beginPath(); x.arc(d.x, d.y - d.r * .35, d.r * .6, 0, 7); x.fill(); continue; }
-    // Der Tropfen wirkt wie eine kleine Linse: oben dunkel (Boden), unten hell (Himmel), mit Glanzpunkt
-    const g = x.createLinearGradient(d.x, d.y - d.r, d.x, d.y + d.r); g.addColorStop(0, `rgba(26,34,36,${.6 * d.a})`); g.addColorStop(.42, `rgba(92,110,104,${.36 * d.a})`); g.addColorStop(.62, `rgba(190,206,214,${.42 * d.a})`); g.addColorStop(1, `rgba(244,249,251,${.72 * d.a})`); x.fillStyle = g; x.beginPath(); x.ellipse(d.x, d.y, d.r * .92, d.r * 1.08, 0, 0, 7); x.fill(); x.fillStyle = `rgba(255,255,255,${.8 * d.a})`; x.beginPath(); x.arc(d.x - d.r * .32, d.y - d.r * .4, d.r * .17, 0, 7); x.fill();
+    x.globalAlpha = d.a; const q = d.r * 1.12, m = big ? DROP.b : DROP.s; x.drawImage(m, d.x - q, d.y - q, 2 * q, 2 * q); x.globalAlpha = 1;
   }
 }
 /* Annäherungspfeile in der Cockpitsicht: weiß = Auto nahe hinter oder schräg hinter dir, rot = ein Teil des Autos ist auf gleicher Höhe */
@@ -689,7 +704,7 @@ function viewMenu(dt) {
 }
 let last = 0, acc = 0, slow = 0, frames = 0;
 // Bildrate: laufende Anzeige und Zusammenfassung fürs ganze Rennen
-let ckSh = 0, low2 = 0, grace = 3, good = 0, need = 2; // Schärfe selbst nachregeln
+let shN = 0, ckSh = 0, low2 = 0, grace = 3, good = 0, need = 2, eco = 0, ecoW = 8, wait0 = 0, cut = null; // Schärfe selbst nachregeln; eco 1 = weniger Gischt und Fernmodelle früher, 2 = zusätzlich ohne Spiegelbilder
 const FP = { n: 0, t: 0, w: 0, c: 0, skip: 0, h: new Uint32Array(500), all: 0, ms: 0 };
 function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all: 0, ms: 0 }); FP.h.fill(0); $('fps').hidden = !O.fps; $('fps').textContent = 'Bildrate wird gemessen'; }
 function fpsAdd(ms, cpu) {
@@ -707,10 +722,17 @@ function frame(now) {
   // Auflösung senken, wenn das Gerät nicht nachkommt
   if (!G.on) { slow = frames = 0; grace = 3; return; } if (grace > 0) { grace -= dt; return; } // Laderuckler am Start zählen nicht
   frames++; slow += dt; if (slow > 2) {
-    /* Schärfe in kleinen Stufen: erst senken, wenn es zweimal hintereinander ruckelt (ein einzelner Hänger zählt nicht), und wieder erhöhen, sobald es länger gut läuft */
-    const f = frames / slow, top = Math.min(devicePixelRatio || 1, 1.35); good = f >= 53 ? good + 1 : 0; low2 = f < 46 ? low2 + 1 : 0;
-    if (low2 >= 2 || f < 32) { if (ratio > .72) { ratio = Math.max(.7, ratio * .92); rd.setPixelRatio(ratio); } else if (!shOff) { shOff = true; sun.castShadow = false; } need = Math.min(8, need * 2); good = low2 = 0; }
-    else if (good >= need && ratio < top - .01) { ratio = Math.min(top, ratio / .92); rd.setPixelRatio(ratio); good = 0; }
+    /* Ruckelt es zweimal hintereinander (ein einzelner Hänger zählt nicht), fallen zuerst kaum sichtbare Details weg (eco), dann sinkt die Schärfe in kleinen Stufen.
+       Bringt eine Stufe keine höhere Bildrate, liegt es nicht an den Bildpunkten: Die Stufe wird zurückgenommen und eine Weile nicht mehr versucht. */
+    const f = frames / slow, top = Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35), low = top * .74, set = r => { ratio = r; rd.setPixelRatio(r); }; good = f >= 53 ? good + 1 : 0; low2 = f < 46 ? low2 + 1 : 0; if (wait0 > 0) wait0--;
+    if (low2 >= 2 || f < 32) {
+      if (!eco) eco = 1; else if (cut && f < cut.f * 1.04) { set(cut.r); cut = null; wait0 = 15; } else if (wait0) cut = null; else if (eco < 2 && ratio < top * .87 && G.w?.wet > .12) eco = 2;
+      else if (ratio > low + .01) { cut = { r: ratio, f }; set(Math.max(low, ratio * .92)); need = Math.min(5, need + 1); } else if (!shOff && f < 38) { shOff = true; sun.castShadow = false; }
+      good = low2 = 0;
+    } else {
+      if (!low2) cut = null;
+      if (good >= need && ratio < top - .01) { set(Math.min(top, ratio / .92)); good = 0; need = Math.max(2, need - .5); } else if (eco && ratio >= top - .01 && good >= ecoW) { eco--; good = 0; ecoW = Math.min(60, ecoW * 2); }
+    }
     slow = frames = 0;
   }
 }

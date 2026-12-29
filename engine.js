@@ -278,13 +278,14 @@ if ( wq > .01 ) { normal = normalize( mix( normal, nonPerturbedNormal, .25 * wq 
    Die Straße markiert ihre sichtbaren Bildpunkte (Stencil), die Spiegelbilder bestehen den umgekehrten Tiefentest. */
 const onRoad = m => Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
 const _rm = new WeakMap(); function reflMat(src) {
-  if (_rm.has(src)) return _rm.get(src); const m = new THREE.MeshLambertMaterial({ map: src?.map || null, vertexColors: !!src?.vertexColors, color: src?.map || src?.vertexColors ? '#ffffff' : src?.color || '#ffffff', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
+  if (_rm.has(src)) return _rm.get(src); const m = new THREE.MeshLambertMaterial({ map: src?.map || null, vertexColors: !!src?.vertexColors, color: src?.map || src?.vertexColors ? '#ffffff' : src?.color || '#ffffff', side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
   m.onBeforeCompile = s => {
     uPud.value ||= pudTex(); Object.assign(s.uniforms, { uWet, uRain, uTime, uRoadY, uDry, uPud }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime, uRoadY, uDry;\n' + PUD + 'float hs2( vec2 p ) { p = fract( p * vec2( .1031, .103 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); } float vn2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( hs2( i ), hs2( i + vec2( 1, 0 ) ), f.x ), mix( hs2( i + vec2( 0, 1 ) ), hs2( i + vec2( 1, 1 ) ), f.x ), f.y ); }')
-      .replace('#include <opaque_fragment>', `{ vec3 d = normalize( vWp - cameraPosition ); float t = ( cameraPosition.y - uRoadY ) / max( .004, - d.y ); vec2 q = cameraPosition.xz + d.xz * t; // Punkt auf der Straße
-  float pt = pudT( uWet ), st = smoothstep( pt - .012, pt + .05, pudH( q ) ), fr = mix( .22, 1., pow( 1. - min( 1., abs( d.y ) ), 5. ) ), rip = 1. - uRain * .45 * vn2( q * 9. + uTime * vec2( 7., 5. ) );
-  diffuseColor.a = smoothstep( .1, .5, uWet ) * ( 1. - .45 * uDry ) * mix( .13, .8, st ) * fr * rip * ( 1. - smoothstep( 90., 240., t ) ); }\n#include <opaque_fragment>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime, uRoadY, uDry;\n' + PUD)
+      // Deckkraft zuerst: Was kaum zu sehen ist, wird gar nicht erst beleuchtet
+      .replace('#include <map_fragment>', `{ vec3 d = normalize( vWp - cameraPosition ); float t = ( cameraPosition.y - uRoadY ) / max( .004, - d.y ); vec2 q = cameraPosition.xz + d.xz * t; // Punkt auf der Straße
+  float pt = pudT( uWet ), st = smoothstep( pt - .012, pt + .05, pudH( q ) ), fr = mix( .22, 1., pow( 1. - min( 1., abs( d.y ) ), 5. ) ), rip = 1. - uRain * .45 * texture2D( uPud, q * .14 + uTime * vec2( .11, .08 ) ).g;
+  diffuseColor.a = smoothstep( .1, .5, uWet ) * ( 1. - .45 * uDry ) * mix( .13, .8, st ) * fr * rip * ( 1. - smoothstep( 90., 240., t ) ); if ( diffuseColor.a < .02 ) discard; }\n#include <map_fragment>`);
   }; _rm.set(src, m); return m;
 }
 function reflMesh(g, src) { const m = new THREE.Mesh(g, reflMat(src)); m.renderOrder = 6.5; m.layers.set(2); m.userData.keep = 1; return m; }

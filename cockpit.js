@@ -106,7 +106,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2, name = '') {
     }
     const lit = Math.round(d.rpm * 15), fl = d.rpm > .985 && blink % 2; leds.forEach((m, i) => m.material.color.copy(d.lim ? (blink % 4 < 2 === i % 2 < 1 ? LCOL[12] : DARK) : i < lit && !fl ? LCOL[i] : DARK));
   }
-  return {
+  return { rt,
     scene: S, cam, W, cv,
     // Unterkante des Rückspiegels am Bildschirm, darunter stehen die Mitteilungen
     mirY(h) { a.set(0, .0865 - .0315 * .78, -.5).project(cam); return (1 - a.y) / 2 * h; },
