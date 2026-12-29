@@ -472,7 +472,7 @@ function wheelGeo(w, t, kind = 0, s = 1, flat = false, lo = false) {
   return _wg[[w, t, kind, s, flat, lo]] ||= (() => {
     const g = new Geo(), h = w / 2, R = [s * Math.PI / 2, 0, 0], V = P => P.map(q => new THREE.Vector2(...q)), lathe = (P, c, n) => g.add(new THREE.LatheGeometry(V(P), n), c, { r: R }), ro = [s < 0 ? Math.PI : 0, 0, 0], K = '#15171a', D = '#101113';
     /* y der Profile zeigt nach außen */
-    if (!flat) lathe([[.2, -h + .03], [.262, -h + .002], [.3, -h], [.335, -h + .008], [.352, -h + .028], [.36, -h + .06], [.36, h - .06], [.352, h - .028], [.335, h - .008], [.3, h], [.262, h - .002], [.252, h - .012]].filter((_, k) => !lo || ![1, 4, 7].includes(k)), '#1b1b1c', lo ? 20 : 36);
+    if (!flat) lathe([[.2, -h + .03], [.262, -h + .002], [.3, -h], [.335, -h + .008], [.352, -h + .028], [.36, -h + .06], [.36, h - .06], [.352, h - .028], [.335, h - .008], [.3, h], [.262, h - .002], [.252, h - .012]].filter((_, k) => !lo || ![1, 4, 7].includes(k)), '#1b1b1c', lo ? 24 : 72);
     else { // Geplatzter Reifen: zusammengefallen, ausgefranst, einzelne Fetzen
       const L = new THREE.LatheGeometry(V([[.2, -h + .03], [.262, -h + .004], [.292, -h + .01], [.302, -h + .05], [.285, 0], [.3, h - .05], [.29, h - .012], [.262, h - .004], [.252, h - .012]]), 26), p = L.attributes.position;
       for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), r = Math.hypot(x, z); if (r < .27) continue; const a = Math.atan2(z, x), f = 1 + .045 * Math.sin(a * 5) * Math.sin(a * 3 + 1) - .02 * Math.abs(Math.sin(a * 11)); p.setXYZ(k, x * f, p.getY(k) + .014 * Math.sin(a * 7), z * f); } L.computeVertexNormals(); g.add(L, '#1b1b1c', { r: R });
