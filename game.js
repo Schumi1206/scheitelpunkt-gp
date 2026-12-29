@@ -185,7 +185,7 @@ function stepPlayer(c, dt) {
   let st = inp.steer, th = inp.thr, br = inp.brk;
   // Lenkhilfe: Zielpunkt auf der Ideallinie
   const LM = PH.lat(v, g), rm = Math.min(LM * .995 / v, v / 6.5); // Lenkung bleibt immer knapp unter der Haftgrenze: kein Ausbrechen bei Vollgas
-  const lead = pitLead(c); if (O.as) { const ld = 7 + v * .42, tl = T.val(T.line, c.s + ld), p = lead != null ? pitAim(c, lead + ld) : T.at(c.s + ld, O.as === 2 ? tl : mix(c.lat, tl, .3)), e = wrapA(Math.atan2(p.z - c.z, p.x - c.x) - c.h), a = clamp(2 * v * Math.sin(e) / ld / rm, -1, 1); st = O.as === 2 ? clamp(st * .6 + a * (1 - .45 * Math.abs(st)), -1, 1) : clamp(st + a * .5 * Math.max(0, 1 - Math.abs(st) * 1.8), -1, 1); } // leicht: hält nur mit, solange du kaum lenkst
+  const lead = pitLead(c); if (O.as) { const ld = 7 + v * .42, tl = T.val(T.line, c.s + ld), p = lead != null ? pitAim(c, lead + ld) : T.at(c.s + ld, O.as === 2 ? tl : mix(c.lat, tl, .3)), e = wrapA(Math.atan2(p.z - c.z, p.x - c.x) - c.h), a = clamp(2 * v * Math.sin(e) / ld / rm, -1, 1), sd = T.pit.side; if (lead == null && G.race && pitWin(c) != null) { c.want = st * sd > .55 && a * sd < .2 ? (c.want || 0) + dt : 0; if (c.want > .25) { c.pin = true; c.pno = false; } } st = O.as === 2 ? clamp(st * .6 + a * (1 - .45 * Math.abs(st)), -1, 1) : clamp(st + a * .5 * Math.max(0, 1 - Math.abs(st) * 1.8), -1, 1); } // leicht: hält nur mit, solange du kaum lenkst
   c.autoB = 0;
   if (O.ab && v > 12) { const lim = (lead != null && lead > 0 ? T.way(lead + v * .09).vc : T.val(T.prof.limit, c.s + v * .09)) * Math.sqrt(Math.min(1, g)) * .965; // hilft in der Boxengasse nur in den Kurven, nicht beim Limit
      if (v > lim) { c.autoB = clamp((v - lim) / 2.2, 0, 1); br = Math.max(br, c.autoB); } }
@@ -319,7 +319,12 @@ function tryPit(c) {
 }
 /* Selbst gefahrener Stopp */
 // Meter ab Beginn der Einfahrt, sobald der Spieler zur Box will oder schon drin ist
-function pitLead(c) { if (!c.me || !O.pm || !G.race) return null; if (c.pit) return c.pit.d; if (inp.steer * T.pit.side < (c.pin ? -.25 : .2) || !c.pin && !c.box && !(pitWhy(c)?.k > 1) && c.lat * T.pit.side < 1.5 || G.laps - Math.ceil(Math.max(1, c.dist) / T.L) < 1) { c.pin = false; return null; } const r = T.rel(c.s) - T.rel(T.pit.way.s[0]); return c.pin = r > -45 && r < 70, c.pin ? r : null; }
+const pitWin = c => { const r = T.rel(c.s) - T.rel(T.pit.way.s[0]); return r > -45 && r < 70 ? r : null; };
+// Mit Lenkhilfe: Führt zur Box, wenn ein Stopp nötig ist oder der Spieler bewusst gegen die Hilfe zur Box lenkt (c.pin). Gegenlenken bricht ab
+function pitLead(c) {
+  if (!c.me || !O.pm || !G.race) return null; if (c.pit) return c.pit.d; const r = pitWin(c); if (r == null || G.laps - Math.ceil(Math.max(1, c.dist) / T.L) < 1) { c.pin = c.pno = false; c.want = 0; return null; }
+  if (inp.steer * T.pit.side < -.4) { c.pin = false; c.pno = true; } return c.pin || !c.pno && (c.box || pitWhy(c)?.k > 1) ? r : null;
+}
 const bayAt = (b, d) => 3.1 * smooth(b - 17, b - 4.5, d) * (1 - smooth(b + 2, b + 13, d));
 function pitAim(c, d) { const q = T.way(Math.max(0, d)), l = T.pit.side * (c.pit && c.pit.done ? bayAt(c.pit.b, Math.max(d, c.pit.b + 6)) : bayAt(boxS(c), d)); if (d > T.pit.way.len) return T.at(c.s + 12, T.pit.side * 3); q.x -= Math.sin(q.h) * l; q.z += Math.cos(q.h) * l; return q; }
 // Durchfahrts- oder Stop-and-go-Strafe: eigener Besuch ohne Reifenwechsel
