@@ -64,11 +64,17 @@ function penalty(c, k, why) {
   if (c.fin != null) return; if (typeof k === 'number') c.pen += k; else { const o = c.dt; c.dt = o ? { k: 'SG', l: o.l, n: o.n } : { k, l: c.laps, n: 0 }; }
   if (c.me) { rc('pen', k === 'DT' ? 'Durchfahrtsstrafe' : k === 'SG' ? 'Stop-and-go, 10 Sekunden' : `${k} Sekunden Strafe`, why, 4500); snd.beep(300); if (c.dt) setTimeout(() => { if (G.on && G.me.dt && !G.me.pit) rc('pen', c.dt.k === 'DT' ? 'Durch die Box fahren, kein Halt' : 'Eigener Stopp, keine Arbeiten', G.laps - curLap(c) < 3 ? `Sonst +${c.dt.k === 'DT' ? 20 : 30} s im Ziel` : 'Innerhalb von zwei Runden antreten', 4500); }, 4600); boxUI.k = null; } else rc('pen', `${c.code}: ${k} Sekunden Strafe`, why, 3000);
 }
-// Kollision: Kleine Berührungen bleiben straffrei. Bestraft wird nur, wer klar schuld ist, deutlich auffährt: ab rund 40 km/h Unterschied 5 s, ab rund 60 km/h oder mit Schaden 10 s; im Gedränge nach dem Start milder
+/* Kollision: a fährt b hinten auf, vn = Tempounterschied in m/s. Bestraft wird nur, wer klar allein schuld ist.
+   Rennunfall ohne Strafe: selbst angeschoben, nur seitlich versetzt getroffen, der andere zieht herüber, bremst grundlos oder steht fast. */
 function blame(a, b, vn, hurt) {
-  if (!G.race || G.t < (a.blT || 0) || b.out || b.spin || b.burst != null || a.burst != null || vn < 11) return; const first = G.t - (G.go || 0) < 25; if (first && vn < 17 || !a.me && (first || vn < 14)) return; a.blT = G.t + 6;
-  penalty(a, vn > 30 && a.me && !first ? 'SG' : first || vn < 17 && !hurt ? 5 : 10, `Kollision mit ${b.me ? 'dir' : b.code} verursacht`);
+  if (!G.race || G.t < (a.blT || 0) || b.out || b.spin || b.burst != null || a.burst != null || vn < (a.me ? 14 : 11)) return; const first = G.t - (G.go || 0) < 25; if (first && vn < 20 || !a.me && first) return; a.blT = G.t + 6;
+  const why = G.t - (a.push ?? -9) < 2.5 ? 'Du wurdest angeschoben' : Math.abs(b.lat - a.lat) > 1.15 ? 'Nur seitlich berührt' : Math.abs((b.latS ?? b.lat) - b.lat) > 1.3 && Math.abs(b.lat - a.lat) < Math.abs((b.latS ?? b.lat) - a.lat) ? 'Der andere ist herübergezogen' : b.v < T.val(T.prof.limit, b.s) * .55 && !noPass(a) ? 'Der andere war ungewöhnlich langsam' : a.me && (a.brT || 0) > .45 && vn < 22 ? 'Du hast schon voll gebremst' : '';
+  if (why) { if (a.me) rc('', 'Rennunfall, keine Strafe', why, 3200); return; }
+  if (a.me && !hurt && vn < 20 && !a.warnC) { a.warnC = 1; return rc('bw', 'Verwarnung', `Auffahrunfall mit ${b.code}, beim nächsten Mal 5 s`, 4000); }
+  penalty(a, vn > 33 && a.me && !first ? 'SG' : vn < 20 && !hurt ? 5 : 10, `Kollision mit ${b.me ? 'dir' : b.code} verursacht`);
 }
+// Wer wurde zuletzt von hinten oder von der Seite getroffen? Und wo fuhr jeder vor einer Sekunde?
+function contactWatch(dt) { const p = G.me; p.brT = inp.brk > .6 ? (p.brT || 0) + dt : 0; for (const c of G.cars) c.latS = c.latS == null ? c.lat : c.latS + (c.lat - c.latS) * Math.min(1, dt * 1.3); }
 // Blaue Flagge: Wer überrundet wird, muss Platz machen
 function blueFlag(dt) {
   const p = G.me; if (p.fin != null || p.pit || noPass(p)) { p.bl = 0; return; } const o = G.cars.find(o => { const q = T.rel(o.s - p.s); return o !== p && running(o) && !o.pit && q < -2 && q > -p.v * 1.1 - 4 && o.dist - p.dist > T.L * .5; });
@@ -93,7 +99,7 @@ function scCap(c) {
 }
 const ahead400 = p => G.cars.map((o, i) => { const q = T.rel(o.s - p.s); return o !== p && running(o) && !o.pit && !o.spin && q > 0 && q < 400 ? i : -1; }).filter(i => i >= 0);
 function stepFlags(dt) {
-  const F = G.fl; if (!F || !G.race) return; penaltyWatch(); blueFlag(dt);
+  const F = G.fl; if (!F || !G.race) return; contactWatch(dt); penaltyWatch(); blueFlag(dt);
   for (const c of G.cars) if (c.fail && c.dist > c.fail && !c.pit && c.fin == null && !c.out) { c.fail = null; retire(c, ['Motorschaden', 'Getriebeschaden', 'Hydraulikdefekt', 'Elektronikproblem'][Math.random() * 4 | 0]); }
   F.y = F.y.filter(y => { const c = G.cars[y.i]; y.s = c.s; y.a = (y.a || 0) + dt; if (c.gone || c.pit || safe(c) || !c.out && y.a > 25) return false; if ( !c.out && !c.spin && c.v > 14) y.e += dt; else y.e = 0; return y.e < 1.6; });
   const S = F.sc, p = G.me; if (S) {

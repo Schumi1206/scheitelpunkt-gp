@@ -183,6 +183,35 @@ const rgPatch = s => {
     // Umgebungsverdeckung am Auto: wenig Himmelslicht am Unterboden und unter den Flügeln
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n#ifdef PBR_PAINT\n{ float ao = mix( .3, 1., smoothstep( .02, .5, vOp.y + .16 * vOn.y ) ); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; }\n#endif');
 };
+/* Reifen: uTy = [Abnutzung 0..1, Profil (0 Slick, 1 Inter, 2 Regen), Drehzahl-Unschärfe, Nässe].
+   Neu: tiefschwarz und glänzend. Angefahren: matt mit feinen Schlieren. Abgefahren: Körnung, Blasen und helle, durchgescheuerte Bänder. */
+let _tyT; const tyreText = () => _tyT ||= (() => { const t = tex(1024, 32, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '800 27px Arial'; x.textBaseline = 'middle'; for (let i = 0; i < 2; i++) { x.fillText('ALPGRIP', i * 512 + 20, 17); x.font = '700 17px Arial'; x.fillText('18 ZOLL  RACING', i * 512 + 300, 17); x.font = '800 27px Arial'; } }, 1); return t; })();
+const tyrePatch = function (s) {
+  rgPatch(s); s.uniforms.uTy = this.userData.uTy; s.uniforms.uTt = { value: tyreText() };
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uTy; uniform sampler2D uTt;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if ( vRg.w > 3.5 && vRg.w < 4.5 ) {
+    float r = length( vOp.xy ), w = uTy.x, an = atan( vOp.y, vOp.x ), z = vOp.z, spin = uTy.z, sh = smoothstep( .25, .8, abs( vOn.z ) ), tr = smoothstep( .338, .35, r );
+    float used = smoothstep( .0, .13, w ), f = detail( vec3( vOp.xy * 26., z * 60. ) );
+    float ring = vn3( vec3( 3.1, 7.7, z * 95. ) ), gr = f > .05 ? mix( vn3( vec3( vOp.xy * 24., z * 70. ) ), ring, spin * .8 ) : ring, big = mix( vn3( vec3( vOp.xy * 9., z * 26. ) ), vn3( vec3( 1.3, 4.1, z * 26. ) ), spin * .8 );
+    vec3 col = mix( vec3( .0075 ), vec3( .04, .0385, .036 ) * ( .72 + .56 * mix( .5, gr, f ) ), used ); float ro = mix( .27, .8 - .12 * gr * f, used );
+    float worn = smoothstep( .3, .85, w ), band = smoothstep( .5 - .2 * worn, .8, big + .22 * worn - .25 * sh ) * worn; // ungleichmäßig abgetragene Bänder
+    col = mix( col, vec3( .115, .107, .096 ) * ( .7 + .6 * gr ), band * .75 ); ro = mix( ro, .95, band );
+    float bl = w > .45 && spin < .95 && f > .05 ? smoothstep( .72, .8, vn3( vec3( vOp.xy * 34., z * 38. ) ) ) * smoothstep( .45, .8, w ) * ( 1. - spin * .75 ) * f : 0.; col *= 1. - .75 * bl; // Blasen
+    col = mix( col, vec3( .24, .215, .18 ), smoothstep( .86, 1., w ) * smoothstep( .55, .75, big ) * .7 ); // Gewebe scheint durch
+    float nw = 1. - used; col += nw * ( 1. - spin ) * .012 * smoothstep( .0022, .0012, abs( z ) ) * f; // Trennnaht des neuen Reifens
+    if ( uTy.y > .5 ) { // Profilrillen für Inter und Regen
+      float rn = uTy.y > 1.5 ? 1. : 0., a = an * .36 + abs( z ) * mix( .75, 1.1, rn ), p = mix( .058, .0471, rn ), u = abs( fract( a / p + ( z > 0. ? .5 : 0. ) ) - .5 ) * 2., gv = smoothstep( mix( .74, .6, rn ), mix( .84, .72, rn ), u ) * smoothstep( .012, .02, abs( z ) );
+      gv = mix( gv, mix( .2, .34, rn ), spin ); gv = max( gv, rn * smoothstep( .009, .006, abs( abs( z ) - .055 ) ) ); gv *= 1. - .75 * smoothstep( .3, 1., w ); col *= 1. - .82 * gv; ro = mix( ro, .95, gv * .6 ); }
+    ro = mix( ro, ro * .45, uTy.w );
+    // Flanke: glatter Gummi, Rippen und erhabene Schrift
+    float rib = .5 + .5 * sin( ( r - .262 ) * 720. ), t = 0.; { float v = ( r - .3175 ) / .0165; if ( v > 0. && v < 1. ) t = texture2D( uTt, vec2( an / 6.28318 * ( gl_FrontFacing ? 1. : 1. ) * sign( z ) * -1., v ) ).r * ( 1. - spin ); }
+    vec3 sc = vec3( .0135 ) * ( .8 + .35 * rib * detail( vec3( r * 300. ) ) * step( r, .286 ) ) + t * .13 * ( 1. - .5 * w ); sc = mix( sc, vec3( .05, .046, .041 ), .5 * smoothstep( .1, .8, w ) * ( .4 + .6 * big ) ); float sr = mix( .36, .62, used );
+    diffuseColor.rgb = mix( sc, col, tr ); roughnessFactor = mix( sr, ro, tr );
+    if ( tr > .5 && f > .05 ) { vec3 b = vec3( dFdx( gr * .5 + big ), dFdy( gr * .5 + big ), 0. ); normal = normalize( normal - b * ( .18 * used + .55 * worn ) * f * ( 1. - spin * .7 ) ); }
+  }`);
+};
+const tyreMat = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .75 }); m.userData.uTy = { value: new THREE.Vector4() }; m.onBeforeCompile = tyrePatch; m.customProgramCacheKey = () => 'reifen'; return m; };
+const tyreLook = (m, w, t, v, wet) => m.userData.uTy.value.set(w, t === 'I' ? 1 : t === 'W' ? 2 : 0, smooth(4, 24, v), wet);
 const rgMat = (m, def) => { if (def) m.defines = { ...m.defines, [def]: '' }; m.onBeforeCompile = rgPatch; return m; };
 /* ---------- Asphalt: Körner, Flicken und Nässe mit eigenem Glanz; Pfützen bilden sich zuerst in den Senken ---------- */
 const uDry = { value: 0 }, uRain = { value: 0 }, uTime = { value: 0 }, uRoadY = { value: 0 }, uWet = { value: 0 }, uPud = { value: null };
@@ -406,7 +435,7 @@ let _ct; const contact = () => _ct ||= tex(384, 160, (x, w, h) => { const d = x.
 const SHM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), LOD = 45; // ab dieser Entfernung reicht das einfache Modell
 function buildCar(c1, c2, helmet, ghost, c3 = c2, num = '', name = '', rim = 0) {
   const G = carGeo(c1, c2, c3), root = new THREE.Group(), near = new THREE.Group(), K = '#15171a'; root.add(near);
-  const mat = ghost ? new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: .28, depthWrite: false }) : rgMat(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .36, metalness: 0, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1 }), 'PBR_PAINT'), tyM = ghost ? mat : rgMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .8 }));
+  const mat = ghost ? new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: .28, depthWrite: false }) : rgMat(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .36, metalness: 0, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1 }), 'PBR_PAINT'), tyM = ghost ? mat : tyreMat();
   const add = (g, m, p = near) => { const o = new THREE.Mesh(g, m); o.receiveShadow = !ghost; p.add(o); return o; }, body = add(G.body, mat);
   // Helm: Schale mit Kinnpartie, dunkles Visier, Streifen
   const hg = new Geo(); hg.p = G.up.p.slice(); hg.n = G.up.n.slice(); hg.c = G.up.c.slice(); hg.r = G.up.r.slice();
@@ -416,7 +445,7 @@ function buildCar(c1, c2, helmet, ghost, c3 = c2, num = '', name = '', rim = 0) 
     const dm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c1, c2), transparent: true, depthWrite: false, roughness: .42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), d = new THREE.Mesh(decalGeo(G.body), dm); d.receiveShadow = true; near.add(d);
     const fm = new THREE.MeshStandardMaterial({ map: decalTex(String(num), name, c2, c1), transparent: true, depthWrite: false, roughness: .42 }), fg = new THREE.PlaneGeometry(.86, .165), q = fg.attributes.uv; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) * .5); const f = new THREE.Mesh(fg, fm); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))); f.position.set(-.095, -.032, 0); flap.add(f); // Teamname am Heckflügel, von hinten lesbar
   }
-  const fw = add(G.fw, mat); root.userData = { body, upper, flap, fw, near, rim, wheels: [], tyres: {} };
+  const fw = add(G.fw, mat); root.userData = { body, upper, flap, fw, near, rim, wheels: [], tyres: {}, tyM: ghost ? null : tyM };
   WHEELS.forEach(([x, z, w], i) => { const piv = new THREE.Group(); piv.position.set(x, .36, z); const s = Math.sign(z), m = add(wheelGeo(w, 'M', rim, s), tyM, piv); near.add(piv); root.userData.wheels.push({ piv, m, w, s, front: i < 2 }); });
   if (!ghost) { const f = root.userData.far = new THREE.Mesh(G.far, mat); f.visible = false; root.add(f); /* Schatten wirft immer das einfache Modell, das spart den Großteil der Arbeit */ const s = new THREE.Mesh(G.far, SHM); s.castShadow = true; root.add(s); root.userData.shade = s; }
   // Schatten am Boden: weich unter dem Wagen, kräftig direkt an den Reifen, damit das Auto satt auf der Straße steht

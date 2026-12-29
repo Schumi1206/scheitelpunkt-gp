@@ -35,11 +35,11 @@ const makeCrew = (() => {
     const g = geos(), n = 20, root = new THREE.Group(), mat = rgMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, envMapIntensity: .8 }), 'PBR_CLOTH'), I = {}; root.visible = false; scene.add(root);
     for (const [k, c] of [['torso', n], ['head', n], ['thigh', 2 * n], ['shin', 2 * n], ['foot', 2 * n], ['arm', 2 * n], ['fore', 2 * n], ['trim', n], ['htrim', n], ['ear', n], ['pad', 2 * n], ['gun', 4], ['jack', 2], ['hose', 20]]) { const m = I[k] = new THREE.InstancedMesh(g[k], mat, c); m.frustumCulled = false; m.castShadow = m.receiveShadow = shadows; root.add(m); }
     const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, .95).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, opacity: shadows ? .3 : .6, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -40 }), n); blobs.frustumCulled = false; blobs.renderOrder = 9; root.add(blobs);
-    const tyM = rgMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .8 })), tw = [0, 1, 2, 3].map(i => [0, 1].map(() => { const m = new THREE.Mesh(wheelGeo(WHEELS[i][2], 'M'), tyM); m.castShadow = m.receiveShadow = shadows; root.add(m); return m; }));
+    const tyO = tyreMat(), tyN = tyreMat(), tw = [0, 1, 2, 3].map(i => [0, 1].map(e => { const m = new THREE.Mesh(wheelGeo(WHEELS[i][2], 'M'), e ? tyN : tyO); m.castShadow = m.receiveShadow = shadows; root.add(m); return m; }));
     const solo = (q, m = mat) => { const o = new THREE.Mesh(q, m); o.castShadow = shadows; root.add(o); return o; }, rig = solo(g.rig), ext = solo(g.ext), lr = lamp('#ff2a1a'), lg = lamp('#22e060'); root.add(lr, lg);
     const wgM = rgMat(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: 1, clearcoatRoughness: .1 }), 'PBR_PAINT'), wo = solo(new THREE.BufferGeometry(), wgM), wn = solo(new THREE.BufferGeometry(), wgM); wo.visible = wn.visible = false;
     const ppl = Array.from({ length: n }, () => ({ x: 0, z: 0, yaw: 0, hip: .9, lean: 0, kneel: 0, h: [V(), V()], w: 0, ph: 0 })); let snap = true, car = null, done = 0, old = 'M', nw = 'M', ob = null, dx = 0;
-    let dt = 0, gz = 1, k = 0; const tgt = [V(), V()];
+    let dt = 0, gz = 1, k = 0, wOld = 0; const tgt = [V(), V()];
     // Person k auf ein Ziel zubewegen und ihre Glieder setzen
     const put = (x, z, fx, fz, hip, lean, kneel, h0, h1, rate = 11, on = 1) => {
       const p = ppl[k], f = snap ? 1 : 1 - Math.exp(-dt * rate), yaw = Math.atan2(fz, fx), ox = p.x, oz = p.z; p.x += (x - p.x) * f; p.z += (z - p.z) * f; p.yaw = snap ? yaw : p.yaw + wrapA(yaw - p.yaw) * f; p.hip += (hip - p.hip) * f; p.lean += (lean - p.lean) * f; p.kneel += (kneel - p.kneel) * f;
@@ -69,6 +69,7 @@ const makeCrew = (() => {
         const c = car, P = c.pit, w = pitPhase(P), stop = !!w, gone = !P || !!P.done; dt = dtt; gz = side; k = 0; if (stop) { old = c.ty; ob = c.burst; nw = c.box || c.ty; done = 0; } else if (gone) done += dt; else { old = c.ty; ob = c.burst; nw = c.box || c.ty; done = 0; }
         if (stop) dx += (P.d - P.b - dx) * (1 - Math.exp(-dt * 14)); root.visible = true; root.position.set(q.x + Math.cos(q.h) * dx, q.y, q.z + Math.sin(q.h) * dx); root.rotation.y = -q.h;
         const t = w ? w.t : gone ? 99 : -1, f = w ? w.f : gone ? 9 : -1, work = stop && t >= 0, D = w ? w.D : 0, lift = pitLift(P), plan = !!(P && !P.done && (stop ? P.rep : wingPlan(c))), rep = !!(work && P.rep), wu = rep ? t / D : -1, end = work ? t > D - .12 : gone, id = (P?.b || 0) | 0;
+        if (!gone && !(work && f > .55)) wOld = c.wear; tyreLook(tyO, wOld, old, 0, 0); tyreLook(tyN, 0, nw, 0, 0); // alte Räder abgenutzt, neue glänzend
         for (let i = 0; i < 4; i++) {
           const [wx, wz, ww] = WHEELS[i], sd = Math.sign(wz), z0 = Math.abs(wz) + ww / 2, s = i < 2 ? 1 : -1, jt = ((id * 7 + i * 13) % 5 - 2) * .012, u = f - jt, out = gone || u > .9 ? (sd === gz ? .32 : .1) : work ? 0 : sd === gz ? .22 : .08, hy = .39 + lift;
           // Räder

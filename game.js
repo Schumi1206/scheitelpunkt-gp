@@ -50,7 +50,15 @@ const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars:
 
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
-rd.toneMapping = THREE.ACESFilmicToneMapping; rd.shadowMap.type = THREE.PCFShadowMap; // weicher Filter siehe engine.js
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `
+vec3 CustomToneMapping( vec3 color ) { // Farbabstimmung wie bei einer TV-Übertragung: mehr Kontrast, kühle Schatten, warme Lichter, ruhigere Grüntöne
+  vec3 c = sqrt( ACESFilmicToneMapping( color ) ); float l = dot( c, vec3( .3, .59, .11 ) );
+  float gn = clamp( ( c.g - max( c.r, c.b ) ) * 4., 0., 1. ); c = mix( c, mix( vec3( l ), c, .8 ) * vec3( 1.03, .97, 1. ), gn ); // Wiese und Wald
+  c = mix( vec3( l ), c, 1.1 ); c = mix( c, c * c * ( 3. - 2. * c ), .3 ); // Sättigung und Kontrast
+  c += vec3( -.006, .001, .009 ) * ( 1. - smoothstep( 0., .5, l ) ) * smoothstep( 0., .12, l ) + vec3( .024, .009, -.022 ) * smoothstep( .45, .95, l );
+  c = clamp( c, 0., 1. ); return c * c;
+}`);
+rd.toneMapping = THREE.CustomToneMapping; rd.shadowMap.type = THREE.PCFShadowMap; // weicher Filter siehe engine.js
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .25, 7000), sun = new THREE.DirectionalLight('#ffe9c6', 3), hemi = new THREE.HemisphereLight('#c4dcf8', '#77764f', 1.5);
 scene.add(sun, sun.target, hemi); cam.layers.enable(2); /* Ebene 2: Spiegelbilder auf nasser Straße */ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 10, far: 260 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = .24;
 let shOff = false; const sL = SUN.clone(), sR = new THREE.Vector3(0, 1, 0).cross(sL).normalize(), sU = new THREE.Vector3().crossVectors(sL, sR);
@@ -79,7 +87,7 @@ let haze = 0; const cHz = new THREE.Color('#aab3b8');
 function applyWx(w) {
   const g = clamp(w.cloud * .72 + w.rain * .35 - .06, 0, 1), m = T.mats, n = smooth(.02, .5, w.wet); sky.userData.grey.material.opacity = g; for (const s of sky.children) if (s.isSprite) { if (s.userData.sun) { s.material.opacity = Math.max(0, 1 - g * 1.5); s.visible = g < .66; continue; } s.material.color.copy(cS[0]).lerp(cS[1], g * .6); s.material.opacity = .9 * (1 - smooth(.35, .95, g) * .75); }
   scene.fog.color.copy(cF[0]).lerp(cF[1], Math.min(1, g * 1.2)).lerp(cF[2], w.rain * .5); scene.fog.near = mix(mix(180, 160, g), 40, w.rain); scene.fog.far = mix(mix(3900, 3200, g), 1150, w.rain);
-  sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.93, 1.12, g); /* bei Wolken und Regen heller belichten, damit das Bild gleich hell bleibt */ const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
+  sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.98, 1.2, g); /* bei Wolken und Regen heller belichten, damit das Bild gleich hell bleibt */ const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
   m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); m.dryMesh.visible = false; uDry.value = w.dry;
   rain.visible = w.rain > .03; rain.material.opacity = .14 + .3 * w.rain; rain.geometry.setDrawRange(0, 2 * Math.round(1100 * clamp(w.rain * 1.05, .1, 1)));
   uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; T.refl.visible = w.wet > .12; if (G.me) uRoadY.value = G.me.o.position.y - .03;
@@ -480,6 +488,7 @@ function collide() {
       const j = vn * (a.pit || b.pit ? 1.1 : .57), fa = nx * Math.cos(a.h) + nz * Math.sin(a.h), fb = nx * Math.cos(b.h) + nz * Math.sin(b.h); kick(a, -nx, -nz, j); kick(b, nx, nz, j);
       if (Math.abs(fa) > .6) damage(a, vn, fa > 0 ? lo : 17, fa > 0 ? 'Auffahrunfall, Frontflügel beschädigt' : 'Heck beschädigt', fa < 0); else damage(a, vn, 9, 'Harte Berührung, Auto beschädigt');
       if (Math.abs(fb) > .6) damage(b, vn, fb < 0 ? lo : 17, fb < 0 ? 'Auffahrunfall, Frontflügel beschädigt' : 'Heck beschädigt', fb > 0); else damage(b, vn, 9, 'Harte Berührung, Auto beschädigt');
+      if (vn > .8) { if (fa < .6) a.push = G.t; if (fb > -.6) b.push = G.t; } // getroffen, nicht aufgefahren
       if (vn > 5) spark(a, fa > .6 ? 2.6 : fa < -.6 ? -2.3 : 0, 9, 1.2, Math.abs(fa) > .6 ? 0 : (nz * Math.cos(a.h) - nx * Math.sin(a.h)) * .9);
       if (Math.abs(fa) > .6 && Math.abs(fb) > .6) { if (fa > 0 && fb > 0) blame(a, b, vn, b.rd > 0 && b.hurt > G.t + 1.4); else if (fa < 0 && fb < 0) blame(b, a, vn, a.rd > 0 && a.hurt > G.t + 1.4); }
       if (mine && !(p.touch > 0)) { snd.hit(Math.max(3, vn)); shake = Math.max(shake, clamp(vn * .07, .2, 1)); }
@@ -558,6 +567,7 @@ function pose(c, dt) {
   const o = c.o, a = T.at(c.s, 0, tmp), sl = c.pit ? c.pit.sl : T.val(T.slope, c.s) * Math.cos(c.h - a.h); if (c.pit) a.y = c.pit.y; const gr = ground(c, a.h, dt); o.visible = !c.gone; o.position.set(c.x, a.y + .03 + c.gy + pitLift(c.pit), c.z); carFx(c, dt); brakeGlow(c, dt); for (const w of o.userData.wheels) w.m.visible = true;
   o.rotation.order = 'YZX'; const kp = clamp((c.ax || 0) * .0006, -.02, .012), kr = clamp((c.ay || 0) * .0007, -.03, .03); c.pt = (c.pt || 0) + (kp - (c.pt || 0)) * Math.min(1, dt * 9); c.roll += (kr - c.roll) * Math.min(1, dt * 9); const bi = c.pit && c.pit.st === 'stop' ? null : c.burst, br = bi == null ? 0 : bi % 2 ? .03 : -.03, bp = bi == null ? 0 : bi < 2 ? -.009 : .009; o.rotation.set(c.roll - c.gr + br, -c.h, Math.atan(sl) + c.pt + c.gp + bp); { const u = o.userData, f = c.fd || 0; if (u.fw) { u.fw.visible = f < .3 && !u.fwOut || !!(u.fwOut === false && c.pit?.done && !c.fd); u.fw.rotation.x = f > .02 ? .07 : 0; u.fw.position.y = f > .02 ? -.02 : 0; u.flap.visible = (c.rd || 0) < .25; } }
   o.userData.wheels.forEach((w, i) => { w.piv.position.y = (bi === i ? .3 : .36) + br * WHEELS[i][1] - bp * WHEELS[i][0] + (gr ? clamp(gr[i] - c.gy, -.045, .07) : 0); });
+  if (o.userData.tyM) tyreLook(o.userData.tyM, c.wear || 0, c.ty, c.v, smooth(.12, .4, G.w?.wet || 0));
   c.ta -= c.v * dt / .36; for (const w of o.userData.wheels) { w.m.rotation.z = c.ta % 6.283; if (w.front) w.piv.rotation.y = c.pit && !c.pit.man && c.pit.st !== 'man' ? -Math.atan(3.4 * (c.kr || 0)) : -(c.st || 0) * clamp(9 / Math.max(9, c.v), .12, .42); } const f = o.userData.flap; f.rotation.z += ((c.drs ? -.02 : -.55) - f.rotation.z) * Math.min(1, dt * 12); spray(c, dt);
 }
 // Trümmerteile nach Einschlägen und Reifenfetzen nach Platzern
@@ -576,7 +586,7 @@ function spray(c, dt) {
   const wet = G.w && G.w.wet > .12 && G.on, on = wet && d < 420 && performance.now() * .004 % 1 < .55; c.rl.visible = on; c.rr.visible = on && d < 120; c.rr.material.opacity = smooth(.15, .7, w) * .8; c.mr.visible = !!G.w && G.w.wet > .12 && d < 130 && !c.pit;
 }const yAx = new THREE.Vector3(0, 1, 0), xAx = new THREE.Vector3(1, 0, 0), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(); let ckLook = 0;
 let ck, ckKey = '';
-function mkCk() { const k = TEAMS[0].slice(1).join(); if (k === ckKey) return; ckKey = k; ck?.free(); ck = buildCockpit(TEAMS[0][1], TEAMS[0][2], rd, TEAMS[0][3]); $('ckd').replaceChildren(ck.cv); } mkCk();
+function mkCk() { const k = TEAMS[0].join(); if (k === ckKey) return; ckKey = k; ck?.free(); ck = buildCockpit(TEAMS[0][1], TEAMS[0][2], rd, TEAMS[0][3], TEAMS[0][0]); $('ckd').replaceChildren(ck.cv); } mkCk();
 function ckData() {
   const p = G.me, i = Math.floor(mod(p.dist, T.L) / 40) - 1, r = G.ref?.[i], n = G.trace[i], has = r != null && n != null && p.dist > 0, d = has ? n - r : 0;
   return { gear: p.v < .5 ? 'N' : gearOf(p.v) + '', kmh: Math.round(p.v * 3.6) + '', rpm: G.state === 'lights' ? .3 + inp.thr * .6 : rpmOf(p.v), pos: G.race ? 'P' + (order().indexOf(p) + 1) : '–', lapN: G.race ? `${clamp(Math.floor(p.dist / T.L) + 1, 1, G.laps)}/${G.laps}` : Math.max(1, Math.floor(p.dist / T.L) + 1) + '', lim: !!p.pit && p.pit.d > T.pit.way.in && p.pit.d < T.pit.way.out && p.v > 1, tyre: `${TY[p.ty].n} ${Math.round(100 - p.wear * 100)} %`, tc: TYC[p.ty], tl: p.ty, pct: Math.round(100 - p.wear * 100) + ' %', tp: tempTxt(p), tpc: tempCol(p), nc: flagUI.k === 'ye' ? '#ffd21f' : flagUI.k === 'rd' ? '#ff4038' : '', note: flagUI.k === 'rd' ? 'ROT' : flagUI.k === 'sc' ? (G.fl.sc?.st === 'vsc' ? 'VSC' : 'SC') : flagUI.k === 'ye' ? 'GELB' : p.burst != null ? 'PLATTEN' : p.dmg > .05 ? `FLÜGEL ${dpc(p)}%` : p.pen ? `+${p.pen} s` : p.warn ? `STRIKE ${p.warn}` : '', bad: true, time: p.dist > 0 ? fmt(G.t - p.t0).slice(0, -2) : '0:00.0', delta: has ? (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) : '', dc: d < 0 ? '#54d17a' : '#ff7a48', bat: 1 - p.wear, drs: p.drs ? 2 : 0 };

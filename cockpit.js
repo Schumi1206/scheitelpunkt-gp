@@ -1,6 +1,6 @@
 /* Cockpit aus Fahrersicht, eigener Entwurf. Eigene kleine Szene, wird über das Hauptbild gezeichnet.
    Ursprung = Auge des Fahrers, -z = nach vorne, x = rechts, Maße in Metern. */
-function buildCockpit(c1, c2, renderer, c3 = c2) {
+function buildCockpit(c1, c2, renderer, c3 = c2, name = '') {
   // Handschuhnähte in der kräftigsten Teamfarbe, Ärmel in der Grundfarbe
   const viv = [c2, c3, c1].map(c => { const h = new THREE.Color(c).getHSL({}); return [h.s * (1 - Math.abs(h.l * 2 - 1)), c]; }).sort((a, b) => b[0] - a[0])[0][1], slv = '#' + new THREE.Color(c1).lerp(new THREE.Color('#000'), .3).getHexString();
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 2, .03, 6), V3 = (x, y, z) => new THREE.Vector3(x, y, z), R = rng(4);
@@ -30,6 +30,15 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
   band(off(.97, -.004, .985), rim.map(q => [q[0] * .8, -.72, q[2] * .92]), { mat: dull, col: '#55595e' });
   { const f = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.4), new THREE.MeshStandardMaterial({ color: '#0b0c0d', roughness: 1 })); f.rotation.x = -Math.PI / 2; f.position.set(0, -.6, -.2); S.add(f); }
   band(rim.slice(2, 9).map(q => [q[0] * .82, -.315 - .05 * Math.abs(q[0]), Math.min(-.95, q[2] * 1.95)]), off(1.01, .006, 1.01).slice(2, 9), { mat: paint, col: c1 });
+  /* Fahrzeugnase: wölbt sich vor dem Lenkrad in Teamfarbe nach vorne, dazu die Schultern links und rechts */
+  { const grid = (f, u0, u1, nu, nv) => { const p = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(...f(mix(u0, u1, i / nu), j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; ix.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+    const Z = [-.62, -.78, -.95, -1.15, -1.4, -1.75, -2.2], Y = [-.172, -.139, -.133, -.149, -.187, -.26, -.38], X = [.285, .3, .285, .25, .205, .155, .12], at = (A, v) => { const t = v * (A.length - 1), i = Math.min(A.length - 2, t | 0), q = t - i, P = n => A[clamp(n, 0, A.length - 1)], a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return b + .5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - d + q * (3 * (b - c) + d - a))); };
+    const nose = (u, v) => { const s = Math.abs(u); return [Math.sign(u) * at(X, v) * Math.min(1, s) ** .92, at(Y, v) - .028 * s * s - .19 * Math.max(0, s - .72) ** 1.5 * 3.2, at(Z, v)]; }, N = new Geo(); paint.side = THREE.DoubleSide;
+    for (const [a, b, c, n] of [[-1.25, -.8, c2, 8], [-.8, -.74, c3, 2], [-.74, .74, c1, 26], [.74, .8, c3, 2], [.8, 1.25, c2, 8]]) N.add(grid(nose, a, b, n, 30), c);
+    for (const s of [-1, 1]) N.add(grid((u, v) => { const x = mix(.27, .74, u), z = mix(-1.02, -.16, v); return [s * (x + .1 * v), -.215 - .11 * u ** 1.6 - .03 * (1 - v) - .05 * u * v, z + .1 * u]; }, 0, 1, 12, 14), c1);
+    add(N, paint); add(new Geo().box(.012, .045, .02, '#17191b', [0, -.112, -.93]).add(new THREE.SphereGeometry(.0125, 14, 10), '#17191b', { p: [0, -.088, -.932], s: [1, 1, 1.5] }), dull); // Kamerahalter auf der Nase
+    if (name) { const T = tex(1024, 160, (x, w, h) => { x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; let z = 128; do x.font = `italic 800 ${z}px "Saira Condensed","Arial Narrow",sans-serif`; while (x.measureText(name).width > w - 30 && (z -= 6) > 30); x.fillStyle = c2; x.fillText(name, w / 2, h / 2 + 6); }), q = grid((u, v) => { const p = nose(u, mix(.11, .34, v)); p[1] += .0025; return p; }, -.62, .62, 24, 8), uv = []; for (let j = 0; j <= 8; j++) for (let i = 0; i <= 24; i++) uv.push(i / 24, j / 8); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const m = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: T, transparent: true, depthWrite: false, roughness: .4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.receiveShadow = true; S.add(m); } // Teamname, vom Fahrer aus lesbar
+  }
   // Kleine Windabweiser-Scheibe
   { const o = band(rim.slice(3, 8), rim.slice(3, 8).map(q => [q[0] * .94, q[1] + .034, q[2] + .035]), { mat: new THREE.MeshPhysicalMaterial({ color: '#9fb4bd', transparent: true, opacity: .1, roughness: .08, clearcoat: 1, depthWrite: false }), col: '#fff' }); o.castShadow = false; o.layers.set(1); } // Scheibe: eigene Ebene, wird nach der Strecke gezeichnet
   // Lenksäule und Träger
@@ -106,7 +115,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2) {
       const q = [[-.079, .042], [.079, .042], [.079, -.042], [-.079, -.042]].map(([px, py]) => { a.set(px, py + .0005, .0137).applyMatrix4(W.matrixWorld).project(cam); return [(a.x + 1) / 2 * w, (1 - a.y) / 2 * h]; }), [p0, p1, p2, p3] = q;
       const dx1 = p1[0] - p2[0], dx2 = p3[0] - p2[0], dy1 = p1[1] - p2[1], dy2 = p3[1] - p2[1], sx = p0[0] - p1[0] + p2[0] - p3[0], sy = p0[1] - p1[1] + p2[1] - p3[1], D = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / D, k = (dx1 * sy - sx * dy1) / D, U = 320, V = 170;
       const m = [(p1[0] - p0[0] + g * p1[0]) / U, (p1[1] - p0[1] + g * p1[1]) / U, 0, g / U, (p3[0] - p0[0] + k * p3[0]) / V, (p3[1] - p0[1] + k * p3[1]) / V, 0, k / V, 0, 0, 1, 0, p0[0], p0[1], 0, 1]; cv.style.transform = `matrix3d(${m.map(v => +v.toFixed(7)).join()})`;
-    }, free() { rt.dispose(); key.shadow.map?.dispose(); S.traverse(m => { m.geometry?.dispose(); if (m.material) { m.material.map?.dispose(); m.material.dispose(); } }); }, off: { x: .42, y: 1.0 },
+    }, free() { rt.dispose(); key.shadow.map?.dispose(); S.traverse(m => { m.geometry?.dispose(); if (m.material) { m.material.map?.dispose(); m.material.dispose(); } }); }, off: { x: .42, y: .93 },
     update(p, main, dt, rd, scene, data, quick) {
       const au = !!(p.pit && !p.pit.man && p.pit.st !== 'man'); if (au !== auto) { auto = au; soft = 1; } soft = Math.max(0, soft - dt * 1.6); // beim Wechsel zwischen Fahrer und Automatik weich überblenden
       rot += ((au ? p.wa || 0 : clamp(p.st || 0, -1, 1) * clamp(26 / Math.max(14, p.v), .42, 1.12)) - rot) * Math.min(1, dt * mix(26, 5, soft)); W.rotation.z = -rot;
