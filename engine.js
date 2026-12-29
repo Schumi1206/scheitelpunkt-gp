@@ -185,7 +185,7 @@ const rgPatch = s => {
 };
 const rgMat = (m, def) => { if (def) m.defines = { ...m.defines, [def]: '' }; m.onBeforeCompile = rgPatch; return m; };
 /* ---------- Asphalt: Körner, Flicken und Nässe mit eigenem Glanz; Pfützen bilden sich zuerst in den Senken ---------- */
-const uDry = { value: 0 }, uHeat = { value: 0 }, uSkyC = { value: new THREE.Color() }, uRain = { value: 0 }, uTime = { value: 0 }, uRoadY = { value: 0 }, uWet = { value: 0 }, wetPatch = s => {
+const uDry = { value: 0 }, uRain = { value: 0 }, uTime = { value: 0 }, uRoadY = { value: 0 }, uWet = { value: 0 }, wetPatch = s => {
   Object.assign(s.uniforms, { uWet, uRain, uTime });
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime; float wq = 0., wst = 0., wL = -1.;')
@@ -218,9 +218,9 @@ function reflMesh(g, src) { const m = new THREE.Mesh(g, reflMat(src)); m.renderO
 /* Rennspuren im Asphalt: vLn = [Abstand zur Ideallinie in m, Meter entlang der Strecke, Bremsen, Kurvenlast], vGr = Startaufstellung.
    Alles im Material des Asphalts, ohne zusätzliche Schicht. */
 const roadPatch = s => {
-  wetPatch(s); Object.assign(s.uniforms, { uDry, uHeat, uSkyC });
+  wetPatch(s); Object.assign(s.uniforms, { uDry });
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ln; attribute float gr; varying vec4 vLn; varying float vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLn = ln; vGr = gr;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLn; varying float vGr; uniform float uDry, uHeat; uniform vec3 uSkyC; float rub = 0.;').replace('#include <map_fragment>', `#include <map_fragment>
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLn; varying float vGr; uniform float uDry; float rub = 0.;').replace('#include <map_fragment>', `#include <map_fragment>
 {
   float d = vLn.x, ad = abs( d ), wh = exp( - ( ad - .82 ) * ( ad - .82 ) * 6.5 ), la = abs( abs( vMapUv.x * 8. ) - 2.8 );
   vec2 q = texture2D( roughnessMap, vec2( d * .19, vLn.y * .0045 ) ).gb; float n1 = q.y, n2 = texture2D( roughnessMap, vec2( d * .62 + .37, vLn.y * .013 ) ).b; // lange Schlieren in Fahrtrichtung
@@ -234,9 +234,7 @@ const roadPatch = s => {
   float speck = mb * near > .01 ? smoothstep( .74, .86, texture2D( roughnessMap, vMapUv * 7.3 ).b ) * mb * near : 0.;
   float dr = uWet > .01 ? clamp( 1. - wL / uWet, 0., 1. ) * smoothstep( .05, .35, uWet ) : 0.; // trockener Asphalt ist heller als nasser
   diffuseColor.rgb *= ( 1. + 2.1 * dr ) * ( 1. - .72 * rub * ( 1. - .55 * dr ) ) * ( 1. + .1 * off * ( 1. - uWet ) ) * ( 1. - .1 * mb ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .012 ), .75 * speck ); // Reifenabrieb neben der Linie
-}`).replace('#include <normal_fragment_begin>', 'roughnessFactor -= .2 * rub * ( 1. - uWet );\n#include <normal_fragment_begin>').replace('#include <opaque_fragment>', `// Flimmern über heißem Asphalt: In der Ferne spiegelt sich der Himmel
-if ( uHeat > .05 ) { float gz = abs( dot( normalize( vViewPosition ), normalize( vNormal ) ) ), hz = smoothstep( 60., 170., length( vViewPosition ) ) * ( 1. - smoothstep( .01, .03, gz ) ); if ( hz > .01 ) { float wv = .5 + .28 * sin( vWp.x * .37 + uTime * 5.3 ) + .22 * sin( vWp.z * .53 - uTime * 4.1 + vWp.x * .11 ); outgoingLight = mix( outgoingLight, uSkyC * 1.05, uHeat * hz * smoothstep( .2, .8, wv + hz * .3 ) * .7 ); } }
-#include <opaque_fragment>`);
+}`).replace('#include <normal_fragment_begin>', 'roughnessFactor -= .2 * rub * ( 1. - uWet );\n#include <normal_fragment_begin>');
 };
 /* ---------- Geometrie-Helfer ---------- */
 class Geo {

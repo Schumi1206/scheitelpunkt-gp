@@ -79,7 +79,7 @@ function applyWx(w) {
   const g = clamp(w.cloud * .72 + w.rain * .35 - .06, 0, 1), m = T.mats, n = smooth(.02, .5, w.wet); sky.userData.grey.material.opacity = g; for (const s of sky.children) if (s.isSprite) { if (s.userData.sun) { s.material.opacity = Math.max(0, 1 - g * 1.5); s.visible = g < .66; continue; } s.material.color.copy(cS[0]).lerp(cS[1], g * .6); s.material.opacity = .9 * (1 - smooth(.35, .95, g) * .75); }
   scene.fog.color.copy(cF[0]).lerp(cF[1], Math.min(1, g * 1.2)).lerp(cF[2], w.rain * .5); scene.fog.near = mix(mix(180, 160, g), 40, w.rain); scene.fog.far = mix(mix(3900, 3200, g), 1150, w.rain);
   sun.intensity = mix(4.1, .45, g); hemi.intensity = mix(.85, 1.3, g); rd.toneMappingExposure = mix(.86, .88, g); const e = Math.round(g * 2); if (e !== envI) { envI = e; scene.environment = envs[e]; } ck.light(g, envs[e]);
-  m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); m.dryMesh.visible = false; uDry.value = w.dry; uHeat.value = (1 - g) * (1 - smooth(0, .06, w.wet)); uSkyC.value.copy(scene.fog.color);
+  m.as.normalScale.setScalar(mix(.75, .22, n)); m.pit.normalScale.setScalar(mix(.6, .2, n)); uWet.value = w.wet; m.kerb.roughness = mix(.55, .16, n); m.as.metalness = .14 * n; m.as.color.copy(cW[0]).lerp(cW[1], n);  m.pit.color.copy(cP[0]).lerp(cP[1], n); m.dryMesh.visible = false; uDry.value = w.dry;
   rain.visible = w.rain > .03; rain.material.opacity = .14 + .3 * w.rain; rain.geometry.setDrawRange(0, 2 * Math.round(1100 * clamp(w.rain * 1.05, .1, 1)));
   uRain.value = w.rain; uTime.value = performance.now() * .001 % 1000; T.refl.visible = w.wet > .12; if (G.me) uRoadY.value = G.me.o.position.y - .03;
   { const k = w.rain; sky.userData.grey.material.color.setRGB(mix(1, .74, k), mix(1, .77, k), mix(1, .8, k)); scene.fog.color.multiplyScalar(mix(1, .86, k)); }
@@ -205,7 +205,7 @@ function stepPlayer(c, dt) {
   c.h = wrapA(c.h + c.r * dt - clamp(c.vy, -6, 6) * .012 * dt); const C = Math.cos(c.h), S = Math.sin(c.h);
   c.x += (C * c.v - S * c.vy) * dt; c.z += (S * c.v + C * c.vy) * dt; c.ax = ax; c.ay = ay; c.st = st; c.br = br; c.th = th; c.slide = Math.abs(c.vy) + (br > .97 && use > .6 ? 1 : 0);
   c.wear = Math.min(1, c.wear + dt * TY[c.ty].w * G.wearF * wearMul(c.ty, wl) * tempWear(c) * (.55 + .75 * use + .3 * br + c.slide * .25) / T.prof.time);
-  tempStep(c, dt, use, br, wl); if (br > .92 && v > 48 && !(c.brk > .92)) c.lockT = .38; c.brk = br; c.lockT = Math.max(0, c.lockT - dt);
+  tempStep(c, dt, use, br, wl); if (br > .92 && v > 48 && !(c.brk > .92) && Math.random() < .03 + (tempGrip(c) < .965 ? .05 : 0) + (c.wear > .65 ? .07 : 0)) c.lockT = .3; /* Rad blockiert nur ausnahmsweise */ c.brk = br; c.lockT = Math.max(0, c.lockT - dt);
   tyreRisk(c, dt); follow(c); if (pitDrive(c, dt)) return;
   // Leitplanke
   const q = T.at(c.s, 0), w = c.lat > 0 ? T.val(T.bR, c.s) : T.val(T.bL, c.s), lim = w - 1;

@@ -63,9 +63,9 @@ function penalty(c, k, why) {
   if (c.fin != null) return; if (typeof k === 'number') c.pen += k; else { const o = c.dt; c.dt = o ? { k: 'SG', l: o.l, n: o.n } : { k, l: c.laps, n: 0 }; }
   if (c.me) { rc('pen', k === 'DT' ? 'Durchfahrtsstrafe' : k === 'SG' ? 'Stop-and-go, 10 Sekunden' : `${k} Sekunden Strafe`, why, 4500); snd.beep(300); if (c.dt) setTimeout(() => { if (G.on && G.me.dt && !G.me.pit) rc('pen', c.dt.k === 'DT' ? 'Durch die Box fahren, kein Halt' : 'Eigener Stopp, keine Arbeiten', G.laps - curLap(c) < 3 ? `Sonst +${c.dt.k === 'DT' ? 20 : 30} s im Ziel` : 'Innerhalb von zwei Runden antreten', 4500); }, 4600); boxUI.k = null; } else rc('pen', `${c.code}: ${k} Sekunden Strafe`, why, 3000);
 }
-// Kollision: bestraft wird nur, wer klar schuld ist und dem anderen geschadet hat; im Gedränge der ersten Kurve milder
+// Kollision: Kleine Berührungen bleiben straffrei. Bestraft wird nur, wer klar schuld ist, hart auffährt (ab rund 58 km/h Unterschied) und dem anderen schadet; im Gedränge nach dem Start milder
 function blame(a, b, vn, hurt) {
-  if (!G.race || G.t < (a.blT || 0) || b.out || b.spin || b.burst != null || a.burst != null || vn < 7 || !hurt && vn < 12) return; a.blT = G.t + 6; const first = G.t - (G.go || 0) < 25; if (!a.me && (first || vn < 14)) return;
+  if (!G.race || G.t < (a.blT || 0) || b.out || b.spin || b.burst != null || a.burst != null || vn < 16 || !hurt && vn < 24) return; const first = G.t - (G.go || 0) < 25; if (first && vn < 22 || !a.me && first) return; a.blT = G.t + 6;
   penalty(a, vn > 30 && a.me && !first ? 'SG' : first ? 5 : 10, `Kollision mit ${b.me ? 'dir' : b.code} verursacht`);
 }
 // Blaue Flagge: Wer überrundet wird, muss Platz machen
