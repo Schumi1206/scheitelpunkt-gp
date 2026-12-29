@@ -34,6 +34,7 @@ const WX = {
   },
   icon(k) { const sun = '<circle cx="13" cy="11" r="5.5" fill="#ffd21f"/>', cl = f => `<path d="M8 21a5 5 0 0 1 .6-9.9A7 7 0 0 1 22 12.6 4.3 4.3 0 0 1 22.500 21z" fill="${f}"/>`, d = (x, h) => `<path d="M${x} 23l-1.6 ${h}" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round"/>`; return `<svg viewBox="0 0 30 30" aria-hidden="true">${k === 'sun' ? '<g transform="translate(2 4)">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M13 2.200V0" stroke="#ffd21f" stroke-width="2" stroke-linecap="round" transform="rotate(${a} 13 11)"/>`).join('') + sun + '</g>' : k === 'cloud' ? sun + cl('#d5dcd9') : k === 'light' ? cl('#c3ccc9') + d(12, 4) + d(19, 4) : cl('#8c999b') + d(9, 6) + d(14, 6) + d(19, 6) + d(24, 5)}</svg>`; }
 };
-// Grip je Reifenart über der Wassermenge: Slicks bis etwa 0,2, dann Inter, ab etwa 0,55 Regenreifen
-const WETX = [0, .1, .2, .35, .5, .7, 1], WETG = { slick: [1, .97, .9, .79, .69, .58, .48], I: [.84, .87, .9, .905, .88, .8, .68], W: [.74, .78, .82, .85, .86, .85, .8] };
+// Grip je Reifenart über der Wassermenge: Slicks bis etwa 0,2, dann Inter, ab etwa 0,55 Regenreifen.
+// Abgestimmt auf die Angaben von Pirelli: Wechsel Slick/Inter bei rund 112 % der trockenen Rundenzeit, Inter/Regenreifen bei 116 bis 118 %
+const WETX = [0, .1, .2, .35, .5, .7, 1], WETG = { slick: [1, .9, .77, .62, .53, .46, .4], I: [.84, .805, .77, .73, .695, .61, .49], W: [.74, .73, .715, .7, .687, .667, .635] };
 function wetGrip(ty, w) { const y = WETG[ty] || WETG.slick; let i = 0; while (i < 5 && w > WETX[i + 1]) i++; return mix(y[i], y[i + 1], clamp((w - WETX[i]) / (WETX[i + 1] - WETX[i]), 0, 1)); }

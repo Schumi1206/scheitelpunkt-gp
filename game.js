@@ -158,7 +158,7 @@ function start() {
   $('menu').hidden = true; $('over').hidden = true; $('hud').hidden = false; $('lamps').hidden = !race; $('pith').hidden = true; $('boxp').hidden = $('pitst').hidden = $('rc').hidden = true; boxUI.k = null; $('b-rew').hidden = !race; $('tower').hidden = !race; for (const l of $('lamps').children) l.className = ''; for (const l of T.lights) l.material.color.set('#2a0709');
   dr.length = 0; haze = 0; $('drops').hidden = true; camMode = O.cam; camUI(); mapPath(); fpsReset(); grace = 3; good = 0; need = 2; snd.start(); msg(race ? `${T.d.name}, Startplatz ${pos + 1}` : 'Einführungsrunde: Zeit läuft ab der Linie', 2600);
 }
-const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l', heavy: 'w' }[O.wx]}`;
+const recKey = (id = T.d.id) => `best.${id}.${dyn() ? 'd' : { sun: 'd', cloud: 'd', light: 'l2', heavy: 'w2' }[O.wx]}`; // l2, w2: seit der strengeren Nasshaftung, ältere Regenbestzeiten zählen nicht mehr
 /* Wetter für Menü und Rennen festlegen */
 const lapSec = () => T.prof.time / PACE[O.ai] ** .5 * 1.03;
 function setWx(go) {
@@ -187,6 +187,7 @@ function ahead(c, r) { let b = null, d = r; for (const o of G.cars) if (o !== c 
 function slip(c) { const a = ahead(c, 45); if (!a || a.pit) return 1; const q = T.rel(a.s - c.s); return 1 - .28 * (1 - q / 45) * Math.max(0, 1 - Math.abs(a.lat - c.lat) / 2.4); }
 const grade = c => T.val(T.slope, c.s);
 
+const AB = [.3, .08]; // Bremshilfe: bei wenig Haftung weiter vorausschauen und etwas mehr Reserve lassen
 function stepPlayer(c, dt) {
   const v = Math.max(c.v, .1), i = Math.floor(c.s / T.ds) % T.N, al = Math.abs(c.lat), wl = lw(c);
   const bu = c.burst != null; let g = tyreGrip(c, wl) * (1 - .14 * c.dmg) * (bu ? .62 : 1), sf = 'road'; const edge = T.hw + 1.1;
@@ -198,7 +199,7 @@ function stepPlayer(c, dt) {
   const LM = PH.lat(v, g), rm = Math.min(LM * .995 / v, v / 6.5); // Lenkung bleibt immer knapp unter der Haftgrenze: kein Ausbrechen bei Vollgas
   const lead = pitLead(c); if (O.as) { const ld = 7 + v * .42, tl = T.val(T.line, c.s + ld), p = lead != null ? pitAim(c, lead + ld) : T.at(c.s + ld, O.as === 2 ? tl : mix(c.lat, tl, .3)), e = wrapA(Math.atan2(p.z - c.z, p.x - c.x) - c.h), a = clamp(2 * v * Math.sin(e) / ld / rm, -1, 1), sd = T.pit.side; if (lead == null && G.race && pitWin(c) != null) { c.want = st * sd > .55 && a * sd < .2 ? (c.want || 0) + dt : 0; if (c.want > .25) { c.pin = true; c.pno = false; } } st = O.as === 2 ? clamp(st * .6 + a * (1 - .45 * Math.abs(st)), -1, 1) : clamp(st + a * .5 * Math.max(0, 1 - Math.abs(st) * 1.8), -1, 1); } // leicht: hält nur mit, solange du kaum lenkst
   c.autoB = 0;
-  if (O.ab && v > 12) { const lim = (lead != null && lead > 0 ? T.way(lead + v * .09).vc : T.val(T.prof.limit, c.s + v * .09)) * Math.sqrt(Math.min(1, g)) * .965; // hilft in der Boxengasse nur in den Kurven, nicht beim Limit
+  if (O.ab && v > 12) { const lim = (lead != null && lead > 0 ? T.way(lead + v * .09).vc : T.val(T.prof.limit, c.s + v * (.09 + AB[0] * Math.max(0, .9 - g)))) * Math.sqrt(Math.min(1, g)) * (.965 - AB[1] * Math.max(0, .9 - g)); // hilft in der Boxengasse nur in den Kurven, nicht beim Limit
      if (v > lim) { c.autoB = clamp((v - lim) / 2.2, 0, 1); br = Math.max(br, c.autoB); } }
   const cap = scCap(c); if (cap < v - .3) { br = Math.max(br, clamp((v - cap) / 7, 0, .85)); } // hinter dem Safety-Car hält das Auto Tempo und Abstand selbst
   if (br > .05) th = 0; if (zone(c) < 0) c.drsX = false; else if (br > .3) c.drsX = true; // nach dem Bremsen bleibt der Flügel bis zur nächsten Zone zu
