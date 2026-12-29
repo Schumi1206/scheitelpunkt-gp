@@ -43,10 +43,10 @@ const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 
 /* ---------- Einstellungen ---------- */
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
-const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}), { mb: 2 });
+const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1, mb: 2 }, store.get('opt', {})); if (O.mb) O.mb = 2;
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('aids', 0)) { Object.assign(O, { as: 0, ab: 0, tc: 0, ln: 0, ag: 0 }); store.set('opt', O); store.set('aids', 1); } // einmalig: alle Fahrhilfen aus, danach gilt die eigene Wahl
 O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = { 120: 125, 85: 90, 55: 62 }[O.ls] || O.ls; if (O.cam !== 0) O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
-const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
+const SEG = { mb: [[0, 'Aus'], [2, 'Ein']], sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
 
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
@@ -336,8 +336,15 @@ function pitUI() {
   else h = `${ring(p.ty)}<div><b>Stopp ${P.full.toFixed(1).replace('.', ',')} s</b><span>${TY[p.ty].n} aufgezogen</span></div>`;
   $('msg').className = ''; if (pitUI.h !== h) e.innerHTML = pitUI.h = h;
 }
+/* Kein Stau in der Boxengasse: Teams stimmen ihre Stopps ab. Ist es voll oder braucht der Spieler den gemeinsamen Platz, kommt ein Gegner eine Runde später.
+   Ausnahmen: Schaden, Platzer, falsche Reifen fürs Wetter, letzte Runden. */
+const pitFull = c => {
+  if (c.me || c.burst != null || c.dmg > .15 || G.laps - Math.ceil(c.dist / T.L) < 3) return false; const wx = /[IW]/.test(c.ty) !== /[IW]/.test(c.box);
+  const p = G.me; if (c.tm === p.tm && (p.pit ? !p.pit.done : (p.box || p.pin || needs2(p) || p.wear > .5) && T.rel(c.s - p.s) < 350 && T.rel(c.s - p.s) > -120)) return true; if (G.cars.some(o => o !== c && o.tm === c.tm && o.pit && !o.pit.done)) return true; // nie zwei Autos eines Teams hintereinander: Das wartende würde die Ausfahrt des Nachbarn versperren
+  return G.cars.filter(o => o !== c && o.pit && !o.pit.done).length >= (wx ? 11 : 7);
+};
 function tryPit(c) {
-  if (!c.box || c.pit || c.dist <= 0 || c.fin != null || c.me && O.pm && !G.demo) return; const w = T.pit.way, r = T.rel(c.s) - T.rel(w.s[0]); if (r < 0 || r > 22 || G.laps - Math.ceil(c.dist / T.L) < 1) return;
+  if (!c.box || c.pit || c.dist <= 0 || c.fin != null || c.me && O.pm && !G.demo) return; const w = T.pit.way, r = T.rel(c.s) - T.rel(w.s[0]); if (r < 0 || r > 22 || G.laps - Math.ceil(c.dist / T.L) < 1) return; if (pitFull(c)) { c.box = null; c.mLap = c.decLap = null; return; }
   const d = r, q = T.way(d); c.pit = { st: 'in', t: 0, d, d0: d, b: boxS(c), ox: c.x - q.x, oz: c.z - q.z, y: q.y, sl: q.sl }; c.drs = false; c.vy = 0; serve(c);
 }
 /* Selbst gefahrener Stopp */
@@ -386,11 +393,21 @@ function pitSteer(c, k, dt) { const w = 9; c.kr ??= 0; c.krv ??= 0; c.krv += (w 
 function stepPit(c, dt) {
   c.tt = mix(c.tt ?? 80, 70, dt / 60); c.e = c.def = null; const P = c.pit, w = T.pit.way, q = T.way(P.d); let tv = q.v;
   if (P.srv === 'DT' && !P.done && P.d > boxS(c) + 14) { P.b = boxS(c); P.done = true; P.st = 'out'; P.full = 0; c.dt = null; c.box = null; if (c.me) msg('Durchfahrtsstrafe erledigt', 1800); }
-  if (P.st === 'in') { P.hold = P.b - P.d < 60 && mateIn(c); const d = P.b - P.d - (P.hold ? 7.4 : 0); if (d < 32) tv = Math.min(tv, Math.sqrt(Math.max(0, 2 * 9 * d))); if (!P.hold && d < .3) { P.st = 'stop'; P.rep = wingPlan(c); P.pen = c.pen; P.t = P.full = 2.1 + Math.random() * .9 + (P.rep ? 3 : 0) + P.pen; if (P.pen) c.pen = 0; if (P.srv) { P.rep = false; c.pen = P.pen; P.pen = 0; P.t = P.full = 10; } } }
+  if (P.st === 'in') { P.hold = P.b - P.d < 60 && mateIn(c); const d = P.b - P.d - (P.hold ? 7.4 : 0); if (d < 32) tv = Math.min(tv, Math.sqrt(Math.max(0, 2 * 19 * d))); /* spät bremsen: erst beim Einbiegen auf den Platz, die Fahrspur bleibt frei */ if (!P.hold && d < .3) { P.st = 'stop'; P.rep = wingPlan(c); P.pen = c.pen; P.t = P.full = 2.1 + Math.random() * .9 + (P.rep ? 3 : 0) + P.pen; if (P.pen) c.pen = 0; if (P.srv) { P.rep = false; c.pen = P.pen; P.pen = 0; P.t = P.full = 10; } } }
   if (P.st === 'stop') { c.v = 0; c.ax = c.ay = c.r = c.st = 0; pitSteer(c, 0, dt); P.t -= dt; if (P.t <= 0 && P.srv) { P.done = true; P.st = 'out'; c.dt = null; c.box = null; if (c.me) msg('Strafe erledigt', 1500); return; } if (P.t <= 0) { c.ty = c.box; c.box = null; c.used = (c.used || '') + c.ty; c.wear = c.ww = 0; if (P.rep) c.dmg = c.fd = c.rd = 0; c.burst = null; c.tt = TSTART[c.ty]; c.lapS = curLap(c); c.stops++; c.lastStop = P.full; setTyre(c.o, c.ty); P.st = P.man ? 'man' : 'out'; P.done = true; if (c.me && P.man) msg('Los!', 900); } return; }
   // Nicht auf den Vordermann in der Gasse auffahren
-  for (const o of G.cars) if (o !== c && o.pit && o.pit.st !== 'stop' && !(o.pit.wait && o.pit.b !== P.b && P.l < 1) && !(o.pit.hold && o.tm !== c.tm && o.pit.l > 2.2 && Math.abs(P.b - o.pit.b) > 1 && (P.st === 'out' ? P.b < o.pit.b - 20 || P.d > P.b + 12 : 1))) { const g = o.pit.d - P.d; if (g > 0 && g < 14) tv = Math.min(tv, Math.max(0, o.v + (g - 7.5) * .8)); }
-  P.wait = P.st === 'out' && P.done && P.d < P.b + 1 && G.cars.some(o => o !== c && o.pit && o.v > 1.5 && o.pit.st !== 'stop' && !o.pit.hold && (o.pit.l || 0) < 2 && o.pit.b !== P.b && P.d - o.pit.d > -6 && P.d - o.pit.d < 7 + o.v * .55); if (P.wait) tv = 0;
+  const me = G.me, inBay = o => (o.pit.l || 0) > 1.75; // schon auf einem Standplatz, nicht mehr in der Fahrspur
+  for (const o of G.cars) if (o !== c && o.pit && o.pit.st !== 'stop' && !o.pit.wait) {
+    const g = o.pit.d - P.d; if (g <= 0 || g > 14) continue; const same = o.tm === c.tm && P.st === 'in';
+    if (!same && inBay(o) && (P.l < 1.75 || P.b - o.pit.b > 1 || P.done) && !(P.done && P.l > .8 && g < 12)) continue; // steht oder rollt auf seinem Platz: vorbeifahren
+    if (!same && P.st === 'in' && P.b - P.d < 14 && P.b < o.pit.d - 2) continue; // ich biege vorher ab
+    tv = Math.min(tv, Math.max(0, o.v + (g - 6.8) * 1.1));
+  }
+  // Reißverschluss: Wer losfahren will, wird hineingelassen. Der Spieler hat Vorrang, für ihn wird schon kurz vor Ende des Stopps Platz gemacht
+  if (!c.me && P.l < 1.2) for (const o of G.cars) if (o !== c && o.pit && o.pit.b !== P.b && (o.pit.wait && (o.me || o.pit.wt > 1.2) || o.me && o.pit.st === 'stop' && o.pit.t < 1.1)) { const g = o.pit.d - P.d; if (g > 5 && g < 34 && !(P.st === 'in' && P.b < o.pit.d - 3)) tv = Math.min(tv, Math.max(o.me ? 0 : 3, (g - 9) * .9)); }
+  // Losfahren, sobald niemand mehr direkt daneben oder knapp dahinter in der Fahrspur ist
+  P.wait = P.st === 'out' && P.done && P.d < P.b + 1 && G.cars.some(o => { if (o !== c && o.pit && o.pit.st === 'in' && !o.pit.hold && o.pit.b > P.b && o.pit.b - P.b < 22 && o.pit.d > P.d - 8 && o.pit.b - o.pit.d < 22) return true; /* der Nachbar biegt gerade ein */ if (o !== c && o.pit?.done && o.pit.d > P.d && o.pit.d - P.d < 13 && o.pit.l > .8 && !o.pit.wait) return true; /* der Nachbar fährt gerade los */ if (o === c || !o.pit || o.pit.st === 'stop' || o.pit.wait || o.v < 1.5 || o.pit.b === P.b || inBay(o)) return false; const q = P.d - o.pit.d; return q > -5 && q < 5.5 + o.v * (c.me ? .32 : o.me ? .85 : .6); });
+  P.wt = P.wait ? (P.wt || 0) + dt : 0; if (P.wait) tv = 0;
   const a = tv > c.v ? PH.accel(c.v, .9) : -Math.min(42, (c.v - tv) / dt); c.ax = a; c.v = Math.max(P.st === 'in' && P.b - P.d < 6 ? .5 : 0, a > 0 ? Math.min(tv, c.v + a * dt) : c.v + a * dt); { const w0 = T.pit.way.in, o = P.d; P.d += c.v * dt; if (c.me && o < w0 && P.d >= w0) { c.noRep = false; c.box = suggest(c); boxUI.k = null; boxUI(); } } c.br = a < -6 ? 1 : 0;
   const n = T.way(P.d), p0 = pitPath(P, P.d), x = p0.x, z = p0.z; P.l = bayAt(P.b, P.d);
   // Vorder- und Hinterachse stehen auf dem Weg, daraus ergibt sich die Richtung; der Lenkeinschlag folgt der Krümmung mit etwas Vorausblick
