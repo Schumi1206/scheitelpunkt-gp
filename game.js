@@ -617,7 +617,7 @@ function paintFrame(dt = .016) {
   $('ckd').hidden = !(G.on && G.me && camMode === 3);
   if (G.on && G.me && camMode === 3) { ckData.slope = T.val(T.slope, G.me.s); T.guide.visible = false; ck.update(G.me, cam, dt, rd, scene, ckData, !O.gfx); T.guide.visible = !!O.ln && G.me.fin == null; 
     // Cockpit zuerst und im vordersten Tiefenbereich: Was dahinter liegt, muss der Grafikchip nicht mehr berechnen. Die Scheibe kommt zum Schluss.
-    const gl = rd.getContext(), sm = rd.shadowMap; gl.depthRange(0, .02); sm.autoUpdate = ckSh = !ckSh; /* Schatten im Cockpit nur jedes zweite Bild neu */ rd.render(ck.scene, ck.cam); sm.autoUpdate = true; rd.autoClear = false; gl.depthRange(.02, 1); rd.render(scene, cam); gl.depthRange(0, 1); motion(ck);
+    const gl = rd.getContext(), sm = rd.shadowMap; gl.depthRange(0, .02); sm.autoUpdate = !(ckSh = (ckSh + 1) % 3); /* Schatten im Cockpit nur jedes dritte Bild neu */ rd.render(ck.scene, ck.cam); sm.autoUpdate = true; rd.autoClear = false; gl.depthRange(.02, 1); rd.render(scene, cam); gl.depthRange(0, 1); motion(ck);
     gl.depthRange(0, .02); sm.autoUpdate = false; ck.cam.layers.set(1); rd.render(ck.scene, ck.cam); ck.cam.layers.set(0); sm.autoUpdate = true; gl.depthRange(0, 1); rd.autoClear = true; ck.fit(SW, SH); }
   else { rd.render(scene, cam); motion(null); }
 }
@@ -677,7 +677,7 @@ function viewMenu(dt) {
 }
 let last = 0, acc = 0, slow = 0, frames = 0;
 // Bildrate: laufende Anzeige und Zusammenfassung fürs ganze Rennen
-let ckSh = false, grace = 3, good = 0, need = 2; // Schärfe selbst nachregeln
+let ckSh = 0, low2 = 0, grace = 3, good = 0, need = 2; // Schärfe selbst nachregeln
 const FP = { n: 0, t: 0, w: 0, c: 0, skip: 0, h: new Uint32Array(500), all: 0, ms: 0 };
 function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all: 0, ms: 0 }); FP.h.fill(0); $('fps').hidden = !O.fps; $('fps').textContent = 'Bildrate wird gemessen'; }
 function fpsAdd(ms, cpu) {
@@ -695,9 +695,10 @@ function frame(now) {
   // Auflösung senken, wenn das Gerät nicht nachkommt
   if (!G.on) { slow = frames = 0; grace = 3; return; } if (grace > 0) { grace -= dt; return; } // Laderuckler am Start zählen nicht
   frames++; slow += dt; if (slow > 2) {
-    const f = frames / slow; good = f >= 57 ? good + 1 : 0; const top = Math.min(devicePixelRatio || 1, 1.35);
-    if (f < 42) { if (ratio > .7) { ratio *= .82; rd.setPixelRatio(ratio); } else if (!shOff) { shOff = true; sun.castShadow = false; } need = Math.min(60, need * 2); good = 0; }
-    else if (good >= need && ratio < top - .01) { ratio = Math.min(top, ratio / .82); rd.setPixelRatio(ratio); good = 0; } // wieder schärfer, wenn es länger flüssig läuft; nach jedem Rückfall mit mehr Geduld
+    /* Schärfe in kleinen Stufen: erst senken, wenn es zweimal hintereinander ruckelt (ein einzelner Hänger zählt nicht), und wieder erhöhen, sobald es länger gut läuft */
+    const f = frames / slow, top = Math.min(devicePixelRatio || 1, 1.35); good = f >= 53 ? good + 1 : 0; low2 = f < 46 ? low2 + 1 : 0;
+    if (low2 >= 2 || f < 32) { if (ratio > .72) { ratio = Math.max(.7, ratio * .92); rd.setPixelRatio(ratio); } else if (!shOff) { shOff = true; sun.castShadow = false; } need = Math.min(8, need * 2); good = low2 = 0; }
+    else if (good >= need && ratio < top - .01) { ratio = Math.min(top, ratio / .92); rd.setPixelRatio(ratio); good = 0; }
     slow = frames = 0;
   }
 }

@@ -29,7 +29,7 @@ const gloveGeo = (() => {
   // Knöchellinie: Lage der Fingergrundgelenke quer über die Hand
   const KN = MC.map(m => { const v = sub(m, WR); return [dot(v, LAT), dot(v, D)]; }).sort((a, b) => a[0] - b[0]), edge = l => { if (l <= KN[0][0]) return KN[0][1]; for (let i = 1; i < 4; i++) if (l < KN[i][0]) return mix(KN[i - 1][1], KN[i][1], (l - KN[i - 1][0]) / (KN[i][0] - KN[i - 1][0])); return KN[3][1]; };
   const make = () => {
-    const q = .0017, o = [.108, -.112, -.052], n = [80, 104, 90], [nx, ny, nz] = n, F = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => (k * ny + j) * nx + i, B = 5, P = [], ix = [], vi = new Int32Array(nx * ny * nz).fill(-1);
+    const q = .0022, o = [.108, -.112, -.052], n = [62, 81, 70], [nx, ny, nz] = n, F = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => (k * ny + j) * nx + i, B = 5, P = [], ix = [], vi = new Int32Array(nx * ny * nz).fill(-1);
     // Grobe Vorprüfung, damit nur Zellen nahe der Oberfläche gerechnet werden
     for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) { const d = base(o[0] + (i + B / 2) * q, o[1] + (j + B / 2) * q, o[2] + (k + B / 2) * q), far = Math.abs(d) > B * q * .95 + .003; for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) F[id(a, b, c)] = far ? d : full(o[0] + a * q, o[1] + b * q, o[2] + c * q); }
     const E = []; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) E.push([a, a | b]);
