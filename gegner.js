@@ -14,9 +14,17 @@ function defend(c, line, free) {
   if (!b || b.v < c.v - 1.2 || n.d < 70) return line; const on = Math.random() < .35 + .2 * O.ai * .8 + .3 * c.agg && b.lat * n.t.sd < free - 1; c.def = { k: n.id, on, l: n.t.sd * (free - 1) }; return on ? c.def.l : line;
 }
 /* Fehler beim Anbremsen: verbremst (weiter Bogen), blockierendes Rad, selten ein Dreher. Druck, Nässe und schlechte Reifen erhöhen das Risiko */
+/* Druck: Bleibt ein Verfolger dicht dran, steigt er binnen etwa einer halben Runde von 0 auf 1, freie Fahrt baut ihn ab.
+   Nervöse Fahrer (hohes err) spüren ihn stärker. pressM merkt sich, ob der Spieler dahintersteckt */
+function pressStep(c, dt) {
+  let q = -1e3, b = null; for (const o of G.cars) if (o !== c && running(o) && !o.pit) { const d = T.rel(o.s - c.s); if (d < -3 && d > q) { q = d; b = o; } } const g = b ? -q / Math.max(15, c.v) : 9;
+  c.press = clamp((c.press || 0) + dt * (g < .5 ? 1 / 24 : g < 1 ? 1 / 40 : -1 / 14), 0, 1); c.pressM = !!b?.me && g < 1.2;
+}
 function aiError(c, v) {
-  if (!G.race || c.fin != null || noPass(c) || c.box) return; const n = nextTurn(c.s), w = lw(c); if (!n || n.d > 190) return;
-  const push = G.cars.some(o => { const q = T.rel(o.s - c.s); return o !== c && running(o) && q < -3 && q > -v * .9; }), P = [.055, .036, .024, .015][O.ai] * (.5 + c.err) * (push ? 1.7 : 1) * (1 + 1.3 * w) * (c.wear > .6 ? 1.5 : 1) * (tempGrip(c) < .975 ? 1.4 : 1); if (Math.random() > P) return;
+  if (!G.race || c.fin != null || noPass(c) || c.box) return; const n = nextTurn(c.s), w = lw(c); if (!n || n.d > 190) return; const id = c.laps * 100 + n.id; if (c.erK === id) return; c.erK = id; // je Kurve nur einmal würfeln, auch wenn im Pulk mehrfach gebremst wird
+ 
+  const pr = c.press || 0, P = [.055, .036, .024, .015][O.ai] * (.5 + c.err) * (1 + pr * (1.6 + 2.2 * c.err)) * (1 + 1.3 * w) * (c.wear > .6 ? 1.5 : 1) * (tempGrip(c) < .975 ? 1.4 : 1); if (Math.random() > P) return;
+  if (pr > .4) { c.press *= .35; if (c.pressM) rc('', `${c.code} macht einen Fehler`, 'Dein Druck wirkt, jetzt angreifen', 2200); }
   const r = Math.random(); if (r < .045) { c.spin = { d: -n.t.sd, w: 1 + Math.random() * 2, dead: Math.random() < .12 }; c.yaw ||= 0; c.e = null; } else if (r < .62) { c.e = { k: 'wide', t: 2.6, sd: -n.t.sd, d: n.d }; } else { c.e = { k: 'lock', t: .9 }; c.wear = Math.min(1, c.wear + .03); c.tt += 9; }
 }
 function spinStep(c, dt) {

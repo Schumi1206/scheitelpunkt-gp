@@ -19,6 +19,7 @@ Die Seite im Browser öffnen. Am iPhone in Safari „Teilen“ und „Zum Home-B
 | `weather.js` | Wetterverlauf |
 | `rennleitung.js` | Flaggen, Safety-Car, VSC, rote Flagge, Strafen |
 | `gegner.js` | Verhalten und Strategie der Gegner |
+| `qualifying.js` | Qualifying und Startaufstellung |
 | `reifen.js` | Reifentemperatur |
 | `effekte.js` | Rauch, Staub, Funken, glühende Bremsen |
 | `bewegung.js` | Bewegungsunschärfe |
