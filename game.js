@@ -43,10 +43,10 @@ const PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PACE = [.77, .87, .945, 1];
 
 /* ---------- Einstellungen ---------- */
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
-const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1, mb: CALM < 1 ? 0 : 1 }, store.get('opt', {}));
+const O = Object.assign({ track: 0, mode: 'race', laps: 5, ai: 1, grid: 1, ty: 'M', wx: 'sun', as: 0, ab: 0, tc: 0, ln: 0, ag: 0, gfx: 0, snd: 1, dm: 1, pm: 1, cam: 3, ls: 90, cars: 22, fps: 1, sc: 1 }, store.get('opt', {}), { mb: 2 });
 if (!TRACKS[O.track]) O.track = 0; if (!store.get('aids', 0)) { Object.assign(O, { as: 0, ab: 0, tc: 0, ln: 0, ag: 0 }); store.set('opt', O); store.set('aids', 1); } // einmalig: alle Fahrhilfen aus, danach gilt die eigene Wahl
 O.tc = 1; O.pm = 1; O.gfx = 0; if (O.snd && O.snd !== 6) O.snd = 8; O.ls = { 120: 125, 85: 90, 55: 62 }[O.ls] || O.ls; if (O.cam !== 0) O.cam = 3; // nur noch Außen und Cockpit, Einfahrt fährt der Spieler, ab der Limitlinie das Auto
-const SEG = { mb: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
+const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Leichter Regen'], ['heavy', 'Starker Regen']], as: [[0, 'Aus'], [1, 'Leicht'], [2, 'Stark']], ab: [[0, 'Aus'], [1, 'Ein']], ln: [[0, 'Aus'], [1, 'Bremszonen'], [2, 'Immer']], ag: [[0, 'Selbst'], [1, 'Automatisch']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']], ls: [[125, 'Ruhig'], [90, 'Normal'], [62, 'Direkt']], cam: [[3, 'Cockpit'], [0, 'Außen']] };
 
 /* ---------- Szene ---------- */
 const rd = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
@@ -172,7 +172,7 @@ function stepWx() {
 function loadGhost() { const b = store.get(recKey()); G.sessBest = b?.t ?? null; if (b?.g) { const o = buildCar('#fff', '#fff', '#fff', true); scene.add(o); o.visible = false; G.ghost = { o, d: b.g, tr: b.tr }; } G.ref = b?.tr || null; G.refS = b?.s || null; }
 const zone = c => T.d.drs.findIndex(([a, b]) => { const f = c.s / T.L; return a < b ? f > a && f < b : f > a || f < b; });
 // DRS öffnet von selbst: in einer Zone und höchstens eine Sekunde hinter dem Vordermann, ab der zweiten Runde. Im Zeitfahren in jeder Zone.
-function canDrs(c) { if (noPass(c) || c.out || c.spin || G.w.wet > .15 || G.state !== 'go' || c.pit || zone(c) < 0) return false; if (!G.race) return true; if (c.dist < T.L * .9) return false; if (c.drs) return true; const a = ahead(c, 100); return !!a && !a.pit && T.rel(a.s - c.s) / Math.max(20, c.v) <= 1; }
+function canDrs(c) { if (G.race && G.fl.sc || noPass(c) || c.out || c.spin || G.w.wet > .15 || G.state !== 'go' || c.pit || zone(c) < 0) return false; if (!G.race) return true; if (c.dist < T.L * .9) return false; if (c.drs) return true; const a = ahead(c, 100); return !!a && !a.pit && T.rel(a.s - c.s) / Math.max(20, c.v) <= 1; }
 function ahead(c, r) { let b = null, d = r; for (const o of G.cars) if (o !== c && !o.gone && !o.out) { const q = T.rel(o.s - c.s); if (q > 2 && q < d) { d = q; b = o; } } return b; }
 function slip(c) { const a = ahead(c, 45); if (!a || a.pit) return 1; const q = T.rel(a.s - c.s); return 1 - .28 * (1 - q / 45) * Math.max(0, 1 - Math.abs(a.lat - c.lat) / 2.4); }
 const grade = c => T.val(T.slope, c.s);
@@ -609,9 +609,19 @@ const dr = []; let drT = 0; function drops(dt, p) {
     const g = x.createLinearGradient(d.x, d.y - d.r, d.x, d.y + d.r); g.addColorStop(0, `rgba(26,34,36,${.6 * d.a})`); g.addColorStop(.42, `rgba(92,110,104,${.36 * d.a})`); g.addColorStop(.62, `rgba(190,206,214,${.42 * d.a})`); g.addColorStop(1, `rgba(244,249,251,${.72 * d.a})`); x.fillStyle = g; x.beginPath(); x.ellipse(d.x, d.y, d.r * .92, d.r * 1.08, 0, 0, 7); x.fill(); x.fillStyle = `rgba(255,255,255,${.8 * d.a})`; x.beginPath(); x.arc(d.x - d.r * .32, d.y - d.r * .4, d.r * .17, 0, 7); x.fill();
   }
 }
+/* Annäherungspfeile in der Cockpitsicht: weiß = Auto nahe hinter oder schräg hinter dir, rot = ein Teil des Autos ist auf gleicher Höhe */
+const nearE = [0, 1, 2].map(() => { const i = document.createElement('i'); i.innerHTML = '<svg viewBox="0 0 38 38"><path d="M37 19 6 7l6 12-6 12z"/></svg>'; $('near').append(i); return i; }), nearS = nearE.map(() => ({ a: 0, x: 0, y: 0, w: 0, c: null }));
+function nearView(dt) {
+  const p = G.me, L = [null, null, null]; // links, rechts, hinten
+  if (camMode === 3 && G.race && G.state === 'go' && !p.pit && p.fin == null) { const C = Math.cos(p.h), S = Math.sin(p.h); for (const o of G.cars) {
+    if (o === p || o.gone || o.pit) continue; const dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > 420) continue; const f = dx * C + dz * S, l = dz * C - dx * S, red = Math.abs(f) < 5.5 && Math.abs(l) > 1.1 && Math.abs(l) < 6.5; // 5,5 m = eine Autolänge
+    if (!red && (f > -5.4 || f < -17 || Math.abs(l) > 7)) continue; const k = Math.abs(l) < 1.5 && !red ? 2 : l < 0 ? 0 : 1, d = red ? 0 : -f - 5.4; if (!L[k] || d < L[k].d) L[k] = { d, red, f, l }; } }
+  nearS.forEach((n, k) => { const o = L[k], e = nearE[k]; n.a += ((o ? o.red ? .78 : .62 - .03 * o.d : 0) - n.a) * Math.min(1, dt * 12); if (o) { const s = k ? 1 : -1, b = clamp((-o.f - 1) / 9, -.35, 1), X = k === 2 ? .5 : .5 + s * (.2 - .035 * Math.max(0, b)), Y = k === 2 ? .565 : .47 + .1 * b, W = k === 2 ? 90 : s > 0 ? 62 * b : 180 - 62 * b, q = n.a < .08 ? 1 : Math.min(1, dt * 10); n.x += (X - n.x) * q; n.y += (Y - n.y) * q; n.w += (W - n.w) * q; if (n.c !== o.red) { n.c = o.red; e.className = o.red ? 'r' : ''; } }
+    const v = n.a < .02 ? 0 : n.a; if (v || n.v) { e.style.opacity = v.toFixed(2); e.style.transform = `translate(${(n.x * SW).toFixed(1)}px,${(n.y * SH).toFixed(1)}px) rotate(${n.w.toFixed(1)}deg)`; } n.v = v; });
+}
 const V2r = new THREE.Vector3();
 function view(dt) {
-  debrisStep(dt); fxStep(dt); scView();
+  debrisStep(dt); fxStep(dt); scView(); nearView(dt);
   const p = G.me, port = SW < SH, a = T.at(p.s, 0, tmp), y = p.pit ? p.pit.y : a.y; shake = Math.max(0, shake - dt * 2.5); const sk = shake * .3, rn = () => (Math.random() - .5) * (sk + (p.v > 60 && camMode ? .008 : 0)), C = Math.cos(p.h), S = Math.sin(p.h), sl = p.pit ? p.pit.sl : T.val(T.slope, p.s);
   let fov; p.o.userData.upper.visible = camMode !== 3;
   if (camMode === 0) { const vh = p.v > 3 ? p.h + Math.atan2(p.vy, p.v) * .7 : p.h; if (!camS) camS = { h: vh, d: 6.6, y }; camS.h += wrapA(vh - camS.h) * Math.min(1, dt * 10); camS.d += (6.1 + p.v * .012 - clamp((p.ax || 0) * .02, -.6, .4) - camS.d) * Math.min(1, dt * 4); const kk = (camS.k || 0) * -.62 * T.pit.side, c = Math.cos(camS.h - kk), s = Math.sin(camS.h - kk), pk = camS.k = (camS.k || 0) + ((p.pit && !p.pit.done && p.pit.d > p.pit.b - 9 ? 1 : 0) - (camS.k || 0)) * Math.min(1, dt * 3.2), d = camS.d + (port ? 1.6 : 0) - pk * .3; cam.position.set(p.x - c * d + rn(), y - sl * d * .8 + (port ? 3 : 2.35) + pk * 1.1 + rn(), p.z - s * d + rn()); { const r = 9 - 8.4 * pk; V.set(p.x + c * r, y + sl * r + mix(port ? .1 : SH < 480 ? .35 : .7, .55, pk), p.z + s * r); } fov = (port ? 72 : 60) + p.v * .13; }
@@ -645,7 +655,7 @@ function fpsReset() { Object.assign(FP, { n: 0, t: 0, w: 0, c: 0, skip: 90, all:
 function fpsAdd(ms, cpu) {
   if (!G.on || !O.fps) return; if (ms > 490 || FP.skip > 0) { FP.skip--; return; } // Start und Unterbrechungen zählen nicht
   FP.n++; FP.t += ms; FP.w = Math.max(FP.w, ms); FP.c += cpu; FP.h[Math.min(499, ms | 0)]++; FP.all++; FP.ms += ms;
-  if (FP.t >= 1000) { $('fps').textContent = `${Math.round(FP.n * 1000 / FP.t)} FPS, tief ${Math.round(1000 / FP.w)}, ${(FP.c / FP.n).toFixed(1).replace('.', ',')} ms, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}`; FP.n = FP.t = FP.w = FP.c = 0; }
+  if (FP.t >= 1000) { $('fps').textContent = `${Math.round(FP.n * 1000 / FP.t)} FPS, tief ${Math.round(1000 / FP.w)}, Schärfe ${sharp()}\u00a0%${shOff ? ', ohne Schatten' : ''}`; FP.n = FP.t = FP.w = FP.c = 0; }
 }
 const sharp = () => Math.round(ratio / Math.min(devicePixelRatio || 1, O.gfx ? 2 : 1.35) * 100);
 // Durchschnitt und die langsamsten 1 % der Bilder

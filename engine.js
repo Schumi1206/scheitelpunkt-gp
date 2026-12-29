@@ -185,21 +185,41 @@ const rgPatch = s => {
 };
 const rgMat = (m, def) => { if (def) m.defines = { ...m.defines, [def]: '' }; m.onBeforeCompile = rgPatch; return m; };
 /* ---------- Asphalt: Körner, Flicken und Nässe mit eigenem Glanz; Pfützen bilden sich zuerst in den Senken ---------- */
-const uDry = { value: 0 }, uRain = { value: 0 }, uTime = { value: 0 }, uRoadY = { value: 0 }, uWet = { value: 0 }, wetPatch = s => {
-  Object.assign(s.uniforms, { uWet, uRain, uTime });
+const uDry = { value: 0 }, uRain = { value: 0 }, uTime = { value: 0 }, uRoadY = { value: 0 }, uWet = { value: 0 }, uPud = { value: null };
+/* Wasserkarte (kachelbar): r und g = Höhe der Fahrbahn in zwei Mustern, gleichmäßig verteilt; b und a = Neigung kleiner Wellen */
+function pudTex() {
+  const n = 256, H = seed => { const r = (x, y, p) => { const q = Math.sin(((x % p + p) % p) * 127.1 + ((y % p + p) % p) * 311.7 + seed * 74.7 + p) * 43758.5453; return q - Math.floor(q); }, o = new Float32Array(n * n); for (const [p, a] of [[4, 1], [8, .62], [16, .36], [32, .2], [64, .1]]) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i / n * p, y = j / n * p, X = Math.floor(x), Y = Math.floor(y), u = smooth(0, 1, x - X), v = smooth(0, 1, y - Y); o[i + j * n] += a * mix(mix(r(X, Y, p), r(X + 1, Y, p), u), mix(r(X, Y + 1, p), r(X + 1, Y + 1, p), u), v); } return o; };
+  const eq = o => { const ix = Array.from(o.keys()).sort((a, b) => o[a] - o[b]), q = new Float32Array(o.length); ix.forEach((k, i) => q[k] = i / o.length); return q; }, A = eq(H(1)), B = eq(H(2)), W = H(3), d = new Uint8Array(n * n * 4), f = (i, j) => { let s = 0; for (const [a, b, p] of [[7, 3, 0], [-5, 8, 1], [11, -6, 2], [4, 13, 4], [-14, -5, 5], [17, 9, 3]]) s += Math.sin((i * a + j * b) / n * 2 * Math.PI + p) / Math.hypot(a, b); return s * 6 + W[(i & 255) + (j & 255) * n] * 1.6; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = i + j * n; d[k * 4] = A[k] * 255; d[k * 4 + 1] = B[k] * 255; d[k * 4 + 2] = clamp(128 + (f(i + 1, j) - f(i - 1, j)) * 150, 0, 255); d[k * 4 + 3] = clamp(128 + (f(i, j + 1) - f(i, j - 1)) * 150, 0, 255); }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+// Gemeinsame Wasserformel für Fahrbahn und Spiegelbilder: Senkentiefe 0..1 und Schwelle, ab der Wasser steht
+const PUD = `uniform sampler2D uPud;
+float pudH( vec2 q ) { return texture2D( uPud, q * .0125 ).r * .55 + texture2D( uPud, vec2( q.y - q.x * .6, q.x + q.y * .6 ) * .046 ).g * .45; }
+float pudT( float w ) { return mix( .92, .47, w ); }
+`;
+const wetPatch = s => {
+  uPud.value ||= pudTex(); Object.assign(s.uniforms, { uWet, uRain, uTime, uPud });
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime; float wq = 0., wst = 0., wL = -1.;')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime; float wq = 0., wst = 0., wdp = 0., wL = -1., wA = 0.;\n' + PUD)
     // Feucht: nur dunklere Flecken. Nass: glänzender Film. Sehr nass: stehendes Wasser in den Senken
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-{ if ( wL < 0. ) wL = uWet; if ( wL > .01 ) { float pd = .5 * texelRoughness.b + .5 * texture2D( roughnessMap, vRoughnessMapUv * .173 ).b, lo = texture2D( roughnessMap, vRoughnessMapUv * .071 + .31 ).b * .6 + pd * .4;
-  float damp = smoothstep( pd - .12, pd + .12, wL * 1.9 ); wq = smoothstep( pd * .8 - .02, pd * .8 + .22, wL ); wst = smoothstep( lo * .9 + .06, lo * .9 + .2, wL ) * smoothstep( .3, .6, wL );
-  roughnessFactor = mix( roughnessFactor, .09 + .24 * texelRoughness.g * ( 1. - .5 * wL ), wq ); roughnessFactor = mix( roughnessFactor, .035, wst ); diffuseColor.rgb *= 1. - .3 * damp - .16 * wq - .12 * wst; } }`)
+{ if ( wL < 0. ) wL = uWet; if ( wL > .01 ) {
+  float ph = pudH( vWp.xz ) + wA, t = pudT( wL ), gr = texelRoughness.b - .5; // gr = Körnung: macht die Ränder unruhig
+  float damp = smoothstep( ph * -.3 + .02, ph * -.3 + .34, wL * 1.5 - .3 + gr * .3 ); // feucht: dunkle Flecken
+  wq = smoothstep( .16, .5, wL + ( ph - .5 ) * .3 ); // Wasserfilm, die Körnung schaut noch heraus
+  wst = smoothstep( t - .012, t + .05, ph + gr * .05 ) * smoothstep( .16, .34, wL ); // stehendes Wasser
+  wdp = smoothstep( t + .02, t + .26, ph ) * wst; // Wasserstand: seicht am Rand, tief in der Mitte
+  roughnessFactor = mix( roughnessFactor, .3 + .34 * texelRoughness.g, wq ); roughnessFactor = mix( roughnessFactor, mix( .13, .03, wdp ), wst );
+  diffuseColor.rgb *= 1. - .22 * damp - .08 * wq; diffuseColor.rgb *= mix( vec3( 1. ), mix( vec3( .74, .76, .78 ), vec3( .3, .33, .34 ), wdp ), wst ); } }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if ( wq > .01 ) { normal = normalize( mix( normal, nonPerturbedNormal, .55 * wq + .45 * wst ) );
-  float dst = length( vViewPosition ); if ( uRain > .02 && dst < 13. ) { // Ringe der Regentropfen
+if ( wq > .01 ) { normal = normalize( mix( normal, nonPerturbedNormal, .25 * wq + .75 * wst ) );
+  float dst = length( vViewPosition ); if ( wst > .02 && dst < 60. ) { // Wind kräuselt tieferes Wasser
+    vec2 wv = texture2D( uPud, vWp.xz * .11 + uTime * vec2( .035, .021 ) ).ba + texture2D( uPud, vWp.zx * .17 - uTime * vec2( .027, .04 ) ).ba - 1.; normal = normalize( normal + ( viewMatrix * vec4( wv.x, 0., wv.y, 0. ) ).xyz * ( .035 + .05 * uRain ) * wst * ( 1. - smoothstep( 25., 60., dst ) ) ); }
+   if ( uRain > .02 && dst < 13. ) { // Ringe der Regentropfen
     vec2 rp = vec2( 0. ); for ( int e = 0; e < 2; e ++ ) { vec2 g = vWp.xz * ( e == 0 ? 2.3 : 3.7 ) + float( e ) * 7.3, c = floor( g ), f = fract( g ) - .5; float h = fract( sin( dot( c, vec2( 127.1, 311.7 ) ) ) * 43758.5 ), tm = fract( uTime * ( 1.1 + h ) + h * 7. ), sd = fract( h * 91.7 + floor( uTime * ( 1.1 + h ) + h * 7. ) * .37 ); if ( sd < .25 + .7 * uRain ) { vec2 o = f - ( vec2( h, fract( h * 17. ) ) - .5 ) * .5; float r = length( o ), w = r - tm * .42; rp += o / max( r, .02 ) * sin( clamp( w * 38., -3.14, 3.14 ) ) * exp( - w * w * 260. ) * ( 1. - tm ); } }
-    normal = normalize( normal + ( viewMatrix * vec4( rp.x, 0., rp.y, 0. ) ).xyz * .34 * wq * ( 1. - smoothstep( 4., 13., dst ) ) * smoothstep( .05, .3, abs( dot( normalize( vViewPosition ), nonPerturbedNormal ) ) ) ); } }`)
-    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix( texelRoughness.r, 1., wst );'); };
+    normal = normalize( normal + ( viewMatrix * vec4( rp.x, 0., rp.y, 0. ) ).xyz * .34 * max( wst, .35 * wq ) * ( 1. - smoothstep( 4., 13., dst ) ) * smoothstep( .05, .3, abs( dot( normalize( vViewPosition ), nonPerturbedNormal ) ) ) ); } }`)
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix( texelRoughness.r, 1., wst ); if ( wq > .01 ) { reflectedLight.indirectSpecular *= mix( 1., mix( .7, .45, wst ), wq );\n#ifdef USE_FOG\n  float nv = abs( dot( normalize( vViewPosition ), normal ) ), fw = .02 + .98 * pow( 1. - min( 1., nv ), 5. ); // Himmel über dem dunstigen Horizont spiegelt sich, flacher Blick = stärker\n  reflectedLight.indirectSpecular += fogColor * ( wst * fw * mix( .72, 1., wdp ) + ( 1. - wst ) * wq * .2 * pow( 1. - min( 1., nv ), 3. ) * ( .55 + .9 * texelRoughness.b ) );\n#endif\n}'); };
 
 /* Spiegelungen auf nasser Fahrbahn: gespiegelte Gegenstände liegen unter der Straße und werden nur dort gezeichnet, wo Asphalt zu sehen ist.
    Die Straße markiert ihre sichtbaren Bildpunkte (Stencil), die Spiegelbilder bestehen den umgekehrten Tiefentest. */
@@ -207,11 +227,11 @@ const onRoad = m => Object.assign(m, { stencilWrite: true, stencilRef: 1, stenci
 const _rm = new WeakMap(); function reflMat(src) {
   if (_rm.has(src)) return _rm.get(src); const m = new THREE.MeshLambertMaterial({ map: src?.map || null, vertexColors: !!src?.vertexColors, color: src?.map || src?.vertexColors ? '#ffffff' : src?.color || '#ffffff', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uWet, uRain, uTime, uRoadY, uDry }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime, uRoadY, uDry;\nfloat hs2( vec2 p ) { p = fract( p * vec2( .1031, .103 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); } float vn2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( hs2( i ), hs2( i + vec2( 1, 0 ) ), f.x ), mix( hs2( i + vec2( 0, 1 ) ), hs2( i + vec2( 1, 1 ) ), f.x ), f.y ); }')
+    uPud.value ||= pudTex(); Object.assign(s.uniforms, { uWet, uRain, uTime, uRoadY, uDry, uPud }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWet, uRain, uTime, uRoadY, uDry;\n' + PUD + 'float hs2( vec2 p ) { p = fract( p * vec2( .1031, .103 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); } float vn2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( hs2( i ), hs2( i + vec2( 1, 0 ) ), f.x ), mix( hs2( i + vec2( 0, 1 ) ), hs2( i + vec2( 1, 1 ) ), f.x ), f.y ); }')
       .replace('#include <opaque_fragment>', `{ vec3 d = normalize( vWp - cameraPosition ); float t = ( cameraPosition.y - uRoadY ) / max( .004, - d.y ); vec2 q = cameraPosition.xz + d.xz * t; // Punkt auf der Straße
-  float pud = vn2( q * .55 ) * .65 + vn2( q * 1.7 ) * .35, st = smoothstep( .85 - .55 * uWet, 1. - .45 * uWet, pud ), fr = mix( .22, 1., pow( 1. - min( 1., abs( d.y ) ), 5. ) ), rip = 1. - uRain * .45 * vn2( q * 9. + uTime * vec2( 7., 5. ) );
-  diffuseColor.a = smoothstep( .1, .5, uWet ) * ( 1. - .45 * uDry ) * mix( .16, .66, st ) * fr * rip * ( 1. - smoothstep( 90., 240., t ) ); }\n#include <opaque_fragment>`);
+  float pt = pudT( uWet ), st = smoothstep( pt - .012, pt + .05, pudH( q ) ), fr = mix( .22, 1., pow( 1. - min( 1., abs( d.y ) ), 5. ) ), rip = 1. - uRain * .45 * vn2( q * 9. + uTime * vec2( 7., 5. ) );
+  diffuseColor.a = smoothstep( .1, .5, uWet ) * ( 1. - .45 * uDry ) * mix( .13, .8, st ) * fr * rip * ( 1. - smoothstep( 90., 240., t ) ); }\n#include <opaque_fragment>`);
   }; _rm.set(src, m); return m;
 }
 function reflMesh(g, src) { const m = new THREE.Mesh(g, reflMat(src)); m.renderOrder = 6.5; m.layers.set(2); m.userData.keep = 1; return m; }
@@ -228,6 +248,7 @@ const roadPatch = s => {
   float mark = vLn.z * smoothstep( .5, .78, n2 * .6 + n1 * .45 ) * exp( - max( 0., ad - 1.1 ) * max( 0., ad - 1.1 ) * 1.6 ) * .5; // blockierte Räder vor den Kurven
   // Abtrocknende Ideallinie: zuerst zwei Reifenspuren, dann ein breiter werdendes Band mit unruhigem Rand
   { float rg = ( n1 - .5 ) * .9 + ( n2 - .5 ) * .7, tr = smoothstep( .35, .9, wh + rg * .5 ) * smoothstep( .08, .45, uDry ), bd = 1. - smoothstep( .5 + 1.5 * uDry, 1.1 + 2.1 * uDry, ad + rg ); wL = uWet * ( 1. - .88 * max( tr, bd * smoothstep( .3, .85, uDry ) ) ); }
+  { float la = abs( vMapUv.x * 8. ); wA = .2 * smoothstep( 3.6, 6.4, la ) - .13 * exp( - d * d * .16 ) + .07 * wh * ( 1. - uDry ) - .04; } // Wasser läuft zum Rand, die Ideallinie wird von den Reifen leer gefahren, in den Spurrillen steht etwas
   float grid = vGr * exp( - ( la - .8 ) * ( la - .8 ) * 22. ) * ( .3 + .6 * n2 ) * .62; // durchdrehende Räder am Start
   rub = clamp( base + mark + grid, 0., .85 );
   float off = smoothstep( 2.2, 3.4, ad ), near = 1. - smoothstep( 8., 34., vViewPosition.z ), mb = off * ( 1. - smoothstep( 4.4, 6.2, ad ) ) * vLn.w;

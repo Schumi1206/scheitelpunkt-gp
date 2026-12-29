@@ -85,11 +85,12 @@ function deploySC() {
 }
 // Höchsttempo hinter dem Safety-Car: Mindestzeit beim Aufschließen, danach Abstand zum Vordermann
 function scCap(c) {
-  const S = G.fl.sc; if (!S || !scOn(c) || c.pit || c.out) return 1e3; const lim = T.val(T.prof.limit, c.s + c.v * .05), first = leaderCar() === c; let v = lim * (S.st === 'red' ? .42 : S.st === 'vsc' ? .66 : S.open ? .97 : first ? .6 : .82);
-  if (S.st === 'lead' || S.st === 'in') { const q = T.rel(S.s - c.s); if (q > 0 && q < 400) v = Math.min(v, S.v + (q - 20) * .32); }
+  const S = G.fl.sc; if (!S || !scOn(c) || c.pit || c.out || human(c) && (S.st === 'in' || S.open)) return 1e3; /* Sobald das Safety-Car abgemeldet ist, fährt der Spieler selbst */ const lim = T.val(T.prof.limit, c.s + c.v * .05), first = leaderCar() === c; let v = lim * (S.st === 'red' ? .42 : S.st === 'vsc' ? .66 : S.open && S.go ? .97 : S.st === 'in' || S.open ? (first ? .56 : .9) : first ? .6 : .82);
+  if (S.st === 'lead' || S.st === 'in' && T.rel(S.s - c.s) < 40) { const q = T.rel(S.s - c.s); if (q > 0 && q < 400) v = Math.min(v, S.v + (q - 20) * .32); }
   let q = 300, o = null; for (const a of G.cars) if (a !== c && !a.gone && !a.out && !a.spin && !a.pit && a.v > 5 && !(a.me && G.give?.l.includes(c))) { const x = T.rel(a.s - c.s); if (x > 0 && x < q) { q = x; o = a; } } if (o) v = Math.min(v, o.v + (q - (S.open ? 9.5 : S.st === 'vsc' ? 11 : 13)) * .35);
   return Math.max(v, 6);
 }
+const ahead400 = p => G.cars.map((o, i) => { const q = T.rel(o.s - p.s); return o !== p && running(o) && !o.pit && !o.spin && q > 0 && q < 400 ? i : -1; }).filter(i => i >= 0);
 function stepFlags(dt) {
   const F = G.fl; if (!F || !G.race) return; penaltyWatch(); blueFlag(dt);
   for (const c of G.cars) if (c.fail && c.dist > c.fail && !c.pit && c.fin == null && !c.out) { c.fail = null; retire(c, ['Motorschaden', 'Getriebeschaden', 'Hydraulikdefekt', 'Elektronikproblem'][Math.random() * 4 | 0]); }
@@ -100,25 +101,34 @@ function stepFlags(dt) {
     if (S.st === 'vsc') { if (!S.end && !F.y.some(y => y.d > 1) && S.t > 12) { S.end = S.t + 10 + Math.random() * 5; rc('sc', 'VSC endet', 'Gleich wieder freie Fahrt', 4000); } if (S.end && S.t > S.end) { F.sc = null; F.last = G.t; F.gr = G.t + 3; rc('gr', 'Grüne Flagge', 'Rennen frei', 2600); snd.beep(880); } }
     if (S.st === 'wait') { const d = L ? mod(S.s - L.s, T.L) : 0; if (d < 300 || d > T.L - 60) { S.st = 'lead'; if (d > T.L - 60 || d < 110) S.s = mod(L.s + 110, T.L); S.v = Math.min(24, L.v); } }
     if (S.st === 'lead' || S.st === 'in') {
-      const q = L ? mod(S.s - L.s, T.L) : 0, tv = Math.min(50, T.val(T.prof.limit, S.s + S.v * .4) * .6) * (q > 70 && q < 2500 ? .72 : 1); S.v += clamp(tv - S.v, -9 * dt, 6 * dt); S.s = mod(S.s + S.v * dt, T.L); S.lat += (T.val(T.line, S.s) * .8 - S.lat) * dt * .5;
+      const q = L ? mod(S.s - L.s, T.L) : 0, tv = Math.min(50, T.val(T.prof.limit, S.s + S.v * .4) * (S.st === 'in' ? .74 : .6)) * (S.st === 'lead' && q > 70 && q < 2500 ? .72 : 1); S.v += clamp(tv - S.v, -9 * dt, 6 * dt); S.s = mod(S.s + S.v * dt, T.L); S.lat += (T.val(T.line, S.s) * .8 - S.lat) * dt * .5;
       const e = T.rel(w.s[0] - S.s); // Meter bis zur Boxeneinfahrt
-      if (S.st === 'lead' && e > 200 && e < 950) { const Q = G.cars.filter(c => running(c) && !c.pit).map(c => mod(S.s - c.s, T.L)).sort((a, b) => a - b), tight = Q.every((x, i) => !i || x - Q[i - 1] < 130), clear = !F.y.some(y => y.d > 1); if (clear && (tight || S.t > 95) || L && curLap(L) >= G.laps) { S.st = 'in'; rc('sc', 'Safety-Car kommt rein', 'Überholen erst ab der Ziellinie', 4500); } }
+      if (S.st === 'lead' && e > 500 && e < 2400) { const Q = G.cars.filter(c => running(c) && !c.pit).map(c => mod(S.s - c.s, T.L)).sort((a, b) => a - b), tight = Q.every((x, i) => !i || x - Q[i - 1] < 130), clear = !F.y.some(y => y.d > 1); if (clear && (tight || S.t > 95) || L && curLap(L) >= G.laps) { S.st = 'in'; F.fr = ahead400(p); S.gp = 60 + Math.random() * 260; rc('sc', 'Safety-Car kommt rein', 'Du fährst selbst. Überholen erst ab der Ziellinie', 5500); snd.beep(660); } }
       if (S.st === 'in') { S.lat += (T.pit.side * 3.5 * (e < 120 ? 1 : 0) + (e < 120 ? 0 : S.lat) - S.lat) * dt * 1.2; if (e < 4 && e > -40) { S.st = 'pit'; S.d = 4; S.open = true; S.l = G.cars.map(c => c.laps); } }
     } else if (S.st === 'pit') { S.v += clamp(Math.min(T.way(Math.min(S.d, w.len)).v, S.d > w.in - 40 ? 22 : 40) - S.v, -14 * dt, 5 * dt); S.d = Math.min(w.len * .62, S.d + S.v * dt); }
+    if (S.open && !S.go && (!L || L.laps > S.l[G.cars.indexOf(L)] || T.rel(-L.s) > 0 && T.rel(-L.s) < S.gp || L.me && L.v > T.val(T.prof.limit, L.s) * .8)) S.go = true; // Der Führende bestimmt, wann es losgeht
+    if (S.st === 'lead' || S.st === 'in') { const q = T.rel(S.s - p.s); if (!p.pit && p.fin == null && S.pq > 0 && S.pq < 60 && q < -2.5 && !S.px) { S.px = true; penalty(p, 10, 'Safety-Car überholt'); } if (Math.abs(q) > 2.5) S.pq = q; }
     if (S.open && !scOn(p) && !S.g) { S.g = true; F.gr = G.t + 3; rc('gr', 'Grüne Flagge', 'Rennen frei', 2600); snd.beep(880); }
     if (S.open && G.cars.every(c => !running(c) || c.pit || !scOn(c))) { F.sc = null; F.last = G.t; }
   }
   // Überholt der Spieler unter Gelb, muss er den Platz zurückgeben
   const sc = scOn(p), y = p.fin == null && !p.pit ? sc && S?.st !== 'red' ? 3 : yellowAt(p.s) : 0; F.mx = y ? Math.max(F.on ? F.mx || 0 : 0, y) : 0; if (y && !F.on) F.fr = G.cars.map((o, i) => { const q = T.rel(o.s - p.s); return o !== p && running(o) && !o.pit && !o.spin && q > 0 && q < 90 ? i : -1; }).filter(i => i >= 0); F.on = y;
+  if (F.fr) F.fr = F.fr.filter(i => { const o = G.cars[i]; return !o.pit && !o.spin && o.burst == null && running(o); }); // wer an die Box geht oder ausrollt, zählt nicht als überholt
   if (y && F.fr && !G.give) { const l = F.fr.map(i => G.cars[i]).filter(o => !o.pit && running(o) && !o.spin && o.burst == null && o.v > p.v * .55 && T.rel(o.s - p.s) < -3); if (l.length) { const m = l.length; G.give = { l, t: G.t + 14, why: y === 3 ? 'Überholen hinter dem Safety-Car' : F.mx > 1 ? 'Überholen unter Doppelgelb' : 'Überholen unter Gelb', k: y === 3 ? (m > 2 ? 'SG' : m > 1 ? 'DT' : 10) : F.mx > 1 ? 'SG' : 10 }; F.fr = null; } } if (!y) F.fr = null;
 }
-/* Safety-Car: eigenes Coupé ohne Vorbild, mit Leuchtbalken */
+/* Safety-Car: eigener Entwurf eines Sportcoupés in Dunkelrot, mit langer Haube, Fließheck und Leuchtbalken */
 let _sc; function scModel() {
-  if (_sc) return _sc; const g = new Geo(), K = '#15171a', c1 = '#f07a1c', W = '#fefefe', root = new THREE.Group();
-  g.add(sloft([[2.28, .42, 0, 1.3, .3], [2.1, .48, 0, 1.78, .46], [1.4, .54, 0, 1.92, .6], [.6, .56, 0, 1.9, .66], [-.5, .57, 0, 1.92, .68], [-1.5, .6, 0, 1.96, .7], [-2.1, .62, 0, 1.84, .56], [-2.26, .6, 0, 1.6, .4]], 3, 18, .45), W);
-  g.add(sloft([[.95, .84, 0, 1.3, .1], [.3, 1.02, 0, 1.36, .42], [-.4, 1.08, 0, 1.34, .5], [-1.1, 1.0, 0, 1.28, .36], [-1.75, .88, 0, 1.2, .1]], 3, 16, .5), '#0b0d10'); g.add(sloft([[.12, 1.262, 0, 1.0, .03], [-.4, 1.33, 0, 1.06, .04], [-.95, 1.2, 0, 1.0, .03]], 3, 10, .5), W);
-  for (const s of [-1, 1]) { g.box(3.1, .16, .02, c1, [-.1, .52, s * .965]).box(.5, .1, .3, '#e9e7e1', [2.12, .62, s * .62], [0, s * .35, -.2]).box(.06, .1, .5, '#c81e2c', [-2.22, .72, s * .55]); for (const x of [1.42, -1.4]) g.add(new THREE.CylinderGeometry(.35, .35, .28, 20), '#1b1b1c', { p: [x, .35, s * .85], r: [Math.PI / 2, 0, 0] }).add(new THREE.CylinderGeometry(.24, .24, .02, 10), '#5a6066', { p: [x, .35, s * .995], r: [Math.PI / 2, 0, 0] }); }
-  g.box(.3, .06, 1.5, K, [-2.05, 1.08, 0]).box(.12, .22, .06, K, [-2.0, .96, .5]).box(.12, .22, .06, K, [-2.0, .96, -.5]).box(.24, .07, 1.05, K, [-.35, 1.4, 0]).box(.3, .02, 1.2, c1, [1.6, .855, 0]);
+  if (_sc) return _sc; const g = new Geo(), K = '#131416', c1 = '#560810', GL = '#0a0c0f', AL = '#8b9096', root = new THREE.Group(), cy = (a, b, l, n) => new THREE.CylinderGeometry(a, b, l, n);
+  g.add(sloft([[2.34, .4, 0, 1.24, .22], [2.26, .45, 0, 1.62, .38], [2.0, .5, 0, 1.84, .5], [1.45, .55, 0, 1.96, .6], [.8, .57, 0, 1.92, .64], [.1, .57, 0, 1.88, .64], [-.7, .59, 0, 1.94, .68], [-1.4, .63, 0, 2.03, .74], [-1.95, .66, 0, 1.94, .64], [-2.24, .67, 0, 1.7, .44], [-2.3, .66, 0, 1.5, .3]], 4, 24, .5), c1);
+  g.add(sloft([[.72, .84, 0, 1.36, .08], [.2, .98, 0, 1.42, .4], [-.3, 1.05, 0, 1.38, .52], [-.85, 1.03, 0, 1.3, .48], [-1.45, .95, 0, 1.2, .3], [-2.0, .88, 0, 1.06, .08]], 4, 20, .55), GL); // Kanzel
+  g.add(sloft([[.0, 1.235, 0, 1.0, .03], [-.35, 1.3, 0, 1.08, .045], [-.8, 1.27, 0, 1.02, .04], [-1.15, 1.17, 0, .94, .03]], 4, 12, .5), c1); // Dach
+  for (const s of [-1, 1]) {
+    for (const x of [1.42, -1.42]) { const w = x < 0 ? .33 : .29; g.add(new THREE.TorusGeometry(.385, .05, 8, 22, Math.PI), c1, { p: [x, .37, s * .97] }).add(cy(.355, .355, w, 28), '#17181a', { p: [x, .355, s * .86], r: [Math.PI / 2, 0, 0] }).add(cy(.262, .262, .02, 24), '#0d0e0f', { p: [x, .355, s * (.865 + w / 2)], r: [Math.PI / 2, 0, 0] }).add(new THREE.TorusGeometry(.258, .014, 6, 28), AL, { p: [x, .355, s * (.875 + w / 2)] }); for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * Math.PI; g.box(.235, .03, .022, AL, [x + Math.cos(a) * .135, .355 + Math.sin(a) * .135, s * (.875 + w / 2)], [0, 0, a]); } g.add(cy(.045, .045, .03, 10), K, { p: [x, .355, s * (.885 + w / 2)], r: [Math.PI / 2, 0, 0] }); }
+    g.box(2.1, .08, .12, K, [0, .3, s * .88]).box(.44, .05, .16, '#eef3f6', [2.1, .63, s * .67], [0, s * .42, -.16]).box(.4, .02, .17, K, [2.12, .6, s * .67], [0, s * .42, -.16]).box(.05, .05, .6, '#d3121c', [-2.27, .77, s * .5], [0, s * -.16, 0]).box(.3, .12, .03, K, [.92, .56, s * .965], [0, 0, .1]).box(.2, .1, .13, c1, [.32, .98, s * .98]).box(.06, .03, .16, K, [.34, .94, s * .87]).box(1.0, .012, .01, K, [-.2, .8, s * .955]).box(.16, .025, .012, AL, [-.5, .73, s * .972]);
+    g.box(.5, .015, .09, K, [1.35, .862, s * .42], [0, s * .06, -.05]).box(.05, .2, .035, K, [-1.95, 1.02, s * .52], [0, 0, .25]).add(cy(.05, .05, .1, 10), AL, { p: [-2.2, .4, s * .5], r: [0, 0, Math.PI / 2] }).add(cy(.05, .05, .1, 10), AL, { p: [-2.2, .4, s * .63], r: [0, 0, Math.PI / 2] });
+  }
+  g.box(.08, .16, 1.02, K, [2.31, .4, 0]).box(.08, .012, 1.0, AL, [2.318, .435, 0]).box(.08, .012, 1.0, AL, [2.318, .375, 0]).box(.36, .03, 1.42, K, [2.1, .235, 0]).box(.2, .16, 1.24, K, [-2.12, .36, 0]).box(.3, .035, 1.62, K, [-2.02, 1.13, 0], [0, 0, -.09]); // Kühleröffnung, Splitter, Diffusor, Flügel
+  g.box(.2, .09, 1.02, K, [-.42, 1.375, 0]).box(.21, .05, .3, '#ff9a1f', [-.42, 1.385, .34]).box(.21, .05, .3, '#ff9a1f', [-.42, 1.385, -.34]); // Leuchtbalken
   const m = new THREE.Mesh(g.done(), rgMat(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: 1, clearcoatRoughness: .06 }), 'PBR_PAINT')); m.castShadow = true; root.add(m); root.userData.l = [-.36, .36].map(z => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: '#ff8a14', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(-.35, 1.5, z); s.scale.set(1.5, 1.5, 1); root.add(s); return s; });
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.6), new THREE.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, opacity: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })); sh.rotation.x = -Math.PI / 2; sh.position.y = .012; root.add(sh); scene.add(root); return _sc = root;
 }
