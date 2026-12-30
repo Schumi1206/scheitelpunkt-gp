@@ -66,25 +66,28 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .go{background:var(--sig);color:#190800;font:800 26px "Saira Condensed",sans-serif;min-height:58px;border-radius:10px;width:100%;flex:none}
 .stick{position:sticky;bottom:calc(-16px - var(--sab));background:var(--ink);padding:10px 0 calc(16px + var(--sab));margin:auto 0 calc(-16px - var(--sab))}
 .port #menu{align-items:flex-end}.port #menu .pane{width:100%;max-height:74%;padding:18px 18px calc(16px + var(--sab));gap:13px;border-radius:18px 18px 0 0}.port #menu h1{font-size:40px}.port .row{grid-template-columns:86px 1fr}
-.flat #menu .pane{gap:11px;padding-top:12px;width:min(420px,58%)}.flat #menu h1{font-size:34px}
+.row.mode{display:contents}.row.mode>span{display:none}
+/* Handy quer: zwei Spalten, die Auswahl steht unter ihrer Beschriftung */
+.flat #menu .pane{display:grid;grid-template-columns:1fr 1fr;align-content:start;grid-auto-rows:max-content;gap:6px 12px;padding:calc(10px + var(--sat)) 16px calc(12px + var(--sab)) calc(16px + var(--sal));width:min(500px,62%)}.flat #menu .pane>*{grid-column:1/-1}.flat #menu .pane>.row{grid-column:auto;display:block}.flat #menu .pane>.row.wide{grid-column:1/-1}.flat .row.mode>span{display:block}.flat #menu .pane>.row>span{display:block;font-size:13px;line-height:1.1;margin:0 0 3px 2px}
+.flat #menu h1{font-size:25px}.flat #menu .sub{margin:0;font-size:13px;line-height:1.2}.flat #m-fs{width:38px;height:36px}.flat .trk button{grid-template-columns:62px 1fr;gap:12px;padding:5px 10px}.flat .trk svg{width:62px;height:44px}.flat .trk b{font-size:20px}.flat .trk div{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline}.flat .trk span{font-size:13px;line-height:1.25}.flat #menu .pane>.row .seg button{min-height:32px}.flat #menu .pane>.row #o-wx{grid-template-columns:repeat(4,1fr)}.flat #wxdyn{padding:1px 10px;height:38px}.flat #wxdyn>div{line-height:1}.flat #wxdyn svg{width:24px;height:24px}.flat #wxdyn b{font-size:14px;line-height:1.15;white-space:nowrap}.flat #wxdyn span{font-size:12.5px;line-height:1.1}.flat #menu .pane>.row #o-wx button{padding:0}.flat #menu .go{min-height:46px;font-size:23px}.flat #menu details{padding-top:7px}.flat #menu .stick{padding:6px 0 calc(12px + var(--sab));bottom:calc(-12px - var(--sab));margin:0 0 calc(-12px - var(--sab))}
 </style>
 <main id="menu" hidden><div class="pane">
-  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub">22 Autos, zehn Kurven, vier Reifentypen.<br><small>Stand 29.12.2026, 23:33</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub"><span id="m-sub">vier Reifentypen.</span> <small>Stand 30.12.2026, 10:50</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
   <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
   <div class="trk" id="trk"></div>
-  <div class="seg" id="o-mode"></div>
+  <div class="row mode"><span>Modus</span><div class="seg" id="o-mode"></div></div>
   <div class="row race"><span>Runden</span><div class="seg" id="o-laps"></div></div>
   <div class="row race"><span>Gegner</span><div class="seg" id="o-ai"></div></div>
   <div class="row race"><span>Startplatz</span><div class="seg" id="o-grid"></div></div>
   <div class="row" id="r-ty"><span>Reifen</span><div class="seg" id="o-ty"></div></div>
-  <div class="row"><span>Wetter</span><div><div class="seg" id="o-wx"></div><div id="wxdyn" hidden></div></div></div>
+  <div class="row wide" id="r-wx"><span>Wetter</span><div><div class="seg" id="o-wx"></div><div id="wxdyn" hidden></div></div></div>
   <details><summary>Einstellungen</summary>
     <div class="row race"><span>Autos</span><div class="seg" id="o-cars"></div></div>
     <div class="row race"><span>Safety-Car</span><div class="seg" id="o-sc"></div></div>
     <div class="row"><span>Schaden</span><div class="seg" id="o-dm"></div></div>
     <div class="row"><span>Ton</span><div class="seg" id="o-snd"></div></div>
     <p id="sinfo" hidden></p>
-    <div class="row"><span>Bildrate</span><div class="seg" id="o-fps"></div></div>
+    <div class="row"><span>Bildrate zeigen</span><div class="seg" id="o-fps"></div></div>
   </details>
   <details><summary>Teams, Fahrer und Farben</summary>
     <p>Je Team: Teamname, Fahrer 1, Fahrer 2. Steht hinter einem Fahrernamen eine Zahl, etwa „Name 12“, ist das seine Startnummer. Die drei Farbfelder sind Grundfarbe und zwei Akzente. Leere Felder behalten den Namen des Spiels. Gespeichert wird nur auf diesem Gerät.</p>
@@ -95,13 +98,14 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
     <button class="nmr" id="nm-r">Alle zurücksetzen</button>
   </details>
   <details><summary>Anleitung</summary>
-    <p>Qualifying: Ist als Startplatz „Quali“ gewählt, fährst du zuerst bis zu vier Runden allein auf der Strecke. Die beste gültige Runde bestimmt deinen Startplatz. Nach einer schnellen Runde sind die Reifen heiß: Fahr eine Runde locker, damit sie abkühlen. Boxenstopps und Verschleiß gibt es im Qualifying nicht. Über Pause kannst du früher beenden. Den Reifen fürs Rennen wählst du danach.</p>
+    <p>Qualifying: Ist als Startplatz „Quali“ gewählt, fährst du zuerst bis zu vier Runden allein auf der Strecke. Die beste gültige Runde bestimmt deinen Startplatz. Bis zur Startlinie beschleunigt das Auto selbst, danach gibst du Gas. Nach einer schnellen Runde sind die Reifen heiß: Fahr eine Runde locker, damit sie abkühlen. Boxenstopps und Verschleiß gibt es im Qualifying nicht. Über Pause kannst du früher beenden. Den Reifen fürs Rennen wählst du danach.</p>
     <p>Tastatur: Pfeile oder <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, in der Boxengasse <kbd>1</kbd> bis <kbd>5</kbd> für die Reifen und <kbd>6</kbd> für den Flügel, <kbd>R</kbd> Rückblende, <kbd>P</kbd> Pause, <kbd>F</kbd> Vollbild.</p>
-    <p>Handy: Auf der ganzen linken Bildschirmhälfte lenkst du, indem du den Daumen aufsetzt und seitlich ziehst. Rechts sind Gas und Bremse. Für einen Boxenstopp fährst du einfach in die Boxeneinfahrt. Die Reifen wählst du in der Boxengasse, vom Einsetzen des Limiters bis zu deinem Standplatz. Der grüne Punkt markiert die schnellste Mischung. Zum Stopp hältst du dich nach Kurve 9 rechts und bremst bis zur Limitlinie auf 80 km/h, sonst gibt es 5 Sekunden Strafe. Ab der Linie fährt das Auto selbst: Tempo, Anhalten und Ausfahrt. DRS öffnet von selbst, wenn du in einer DRS-Zone höchstens eine Sekunde hinter dem Vordermann bist, ab der zweiten Runde und nur im Trockenen. Gamepad: linker Stick und Schultertasten, falls dein Browser es freigibt.</p>
-    <p>Pflichtstopp: Im trockenen Rennen musst du mindestens zwei verschiedene Trockenmischungen fahren (Soft, Medium, Hart), sonst wirst du disqualifiziert. Solange der Stopp offen ist, steht rechts der Hinweis „Pflichtstopp offen“. Wer im Rennen Inter oder Regenreifen verwendet, ist davon befreit.</p>
+    <p>Handy: Auf der ganzen linken Bildschirmhälfte lenkst du, indem du den Daumen aufsetzt und seitlich ziehst. Rechts sind Gas und Bremse. Für einen Boxenstopp fährst du einfach in die Boxeneinfahrt. Die Reifen wählst du in der Boxengasse, vom Einsetzen des Limiters bis zu deinem Standplatz. Der grüne Punkt markiert die schnellste Mischung. <span id="h-box"></span>, sonst gibt es 5 Sekunden Strafe. Ab der Linie fährt das Auto selbst: Tempo, Anhalten und Ausfahrt. <span id="h-drs">DRS: Vor jeder Zone liegt ein Messpunkt. Bist du dort höchstens eine Sekunde hinter dem Auto vor dir, wird das DRS-Feld grün umrandet und der Flügel öffnet in der Zone von selbst. Das gilt ab der zweiten Runde und nur im Trockenen.</span> Gamepad: linker Stick und Schultertasten, falls dein Browser es freigibt.</p>
+    <p>Pflichtstopp: Im trockenen Rennen musst du mindestens zwei verschiedene Trockenmischungen fahren (Soft, Medium, Hart), sonst wirst du disqualifiziert. Ab der Rennmitte erinnert dich rechts der Hinweis „Pflichtstopp offen“. Wer im Rennen Inter oder Regenreifen verwendet, ist davon befreit.</p>
     <p>Wetter: Rennen über mehr als fünf Runden haben wechselndes Wetter. Slicks sind bis zu einer feuchten Strecke am schnellsten, danach Inter, bei viel Wasser Regenreifen. Nach dem Regen trocknet zuerst die Ideallinie ab, daneben bleibt es länger rutschig.</p>
-    <p>Flaggen: Bei Gelb gilt Überholverbot, wer trotzdem vorbeifährt, muss den Platz zurückgeben. Ab fünf Runden kann das Safety-Car kommen. Dann hält dein Auto Tempo und Abstand selbst, du lenkst und kannst normal an die Box. Sobald „Safety-Car kommt rein“ erscheint, fährst du wieder selbst und kannst aufschließen. Der Führende bestimmt das Tempo, überholt werden darf erst ab der Ziellinie, nachdem das Safety-Car abgebogen ist. Beim virtuellen Safety-Car fahren alle gedrosselt mit gleichem Abstand weiter. Bei Rot wird unterbrochen: Reifen wählen, dann stehender Neustart in der aktuellen Reihenfolge.</p>
-    <p>Strafen nach dem FIA-Katalog 2026: Überholen unter Gelb 10 s, unter Doppelgelb Stop-and-go, hinter dem Safety-Car je nach Zahl der Autos 10 s, Durchfahrtsstrafe oder Stop-and-go, jeweils nur, wenn du den Platz nicht zurückgibst. Zu schnell in der Box: bis 5 km/h darüber 5 s, bis 15 km/h Durchfahrtsstrafe, darüber Stop-and-go. Bei Kollisionen wird nur bestraft, wer klar allein schuld ist und mit mehr als 50 km/h Unterschied auffährt: zuerst eine Verwarnung, dann 5 s, ab rund 70 km/h oder mit Schaden 10 s. Wirst du angeschoben oder zieht der andere herüber, gibt es keine Strafe. Kurz nach dem Start wird milder bestraft. Zeitstrafen sitzt du beim nächsten Stopp ab oder sie kommen im Ziel dazu. Durchfahrtsstrafe und Stop-and-go musst du innerhalb von zwei Runden antreten, sonst kommt die schwarze Flagge.</p>
+    <p>Flaggen: Bei Gelb gilt Überholverbot, wer trotzdem vorbeifährt, muss den Platz zurückgeben. Ab fünf Runden kann das Safety-Car kommen. Dann hält dein Auto Tempo und Abstand selbst, du lenkst und kannst normal an die Box. Sobald „Safety-Car kommt rein“ erscheint, fährst du wieder selbst und kannst aufschließen. Wer überrundet ist, darf nach der Freigabe am Safety-Car vorbeifahren und hinten anschließen. Der Führende bestimmt das Tempo, überholt werden darf erst ab der Ziellinie, nachdem das Safety-Car abgebogen ist. Beim virtuellen Safety-Car fahren alle gedrosselt mit gleichem Abstand weiter. Bei Rot wird unterbrochen: Reifen wählen, dann stehender Neustart in der aktuellen Reihenfolge.</p>
+    <p>Strafen nach dem FIA-Katalog 2026: Frühstart (Gas, während alle fünf Lichter leuchten) 5 s, Überholen unter Gelb 10 s, unter Doppelgelb Stop-and-go, hinter dem Safety-Car je nach Zahl der Autos 10 s, Durchfahrtsstrafe oder Stop-and-go, jeweils nur, wenn du den Platz nicht zurückgibst. Zu schnell in der Box: bis 5 km/h darüber 5 s, bis 15 km/h Durchfahrtsstrafe, darüber Stop-and-go. Bei Kollisionen wird nur bestraft, wer klar allein schuld ist und mit mehr als 50 km/h Unterschied auffährt: zuerst eine Verwarnung, dann 5 s, ab rund 70 km/h oder mit Schaden 10 s. Wirst du angeschoben oder zieht der andere herüber, gibt es keine Strafe. Kurz nach dem Start wird milder bestraft. Zeitstrafen sitzt du beim nächsten Stopp ab oder sie kommen im Ziel dazu. Durchfahrtsstrafe und Stop-and-go musst du innerhalb von zwei Runden antreten, sonst kommt die schwarze Flagge. Hinter dem Safety-Car und beim VSC geht das nicht, die Frist steht dann still.</p>
+    <p>Ziel: Sobald der Sieger im Ziel ist, endet das Rennen für jeden beim nächsten Überfahren der Linie. Danach siehst du Ergebnis, Positionsverlauf, deine Runden und die Reifen aller Autos.</p>
     <p>Reifentemperatur: Blau ist zu kalt, Grün passt, Rot ist zu heiß. Kalte Reifen haben nach dem Stopp und hinter dem Safety-Car weniger Haftung, heiße verschleißen schneller.</p>
     <p>Flügelschaden: Bei mehr als 5 % ist in der Boxengasse der Flügeltausch vorgewählt (3 s Standzeit). Du kannst ihn neben den Reifen abwählen, dort steht auch, wie viel Zeit der Schaden je Runde ungefähr kostet.</p>
     <p>Streckenlimits: Mindestens ein Rad muss Strecke oder weiße Linie berühren, Randsteine zählen nicht. Gewertet wird das aber nur, wenn du dadurch Zeit gewinnst: Dann wird die Runde gelöscht, im Rennen gibt es dazu einen Strike. Verbremst du dich und verlierst Zeit, passiert nichts und die Runde zählt. Beim dritten kommt die schwarz-weiße Flagge, ab dem vierten je 5 Sekunden Strafe. Wer neben der Strecke überholt, muss den Platz zurückgeben, sonst gibt es 10 Sekunden.</p>
@@ -122,15 +126,8 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 #secs{display:flex;gap:3px;margin-top:7px}#secs i{flex:1;height:5px;border-radius:2px;background:#476052}
 #map{right:calc(12px + var(--sar));top:calc(158px + var(--sat));width:172px;height:128px;position:absolute}
 #cn{position:absolute;right:calc(12px + var(--sar));top:calc(290px + var(--sat));width:172px;text-align:center;font:600 16px "Saira Condensed",sans-serif;text-shadow:0 1px 4px #000}
-#dash{left:50%;bottom:calc(14px + var(--sab));transform:translateX(-50%);width:326px;padding:9px 14px 11px}
-#rpm{display:flex;gap:3px;height:9px;margin-bottom:6px}#rpm i{flex:1;border-radius:2px;background:#34463d}
-#dash .m{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center}
-#spd{font:700 42px/1 "Saira Condensed",sans-serif}#spd small{font-size:15px;font-weight:500;color:var(--mute);margin-left:4px}
-#gear{font:800 50px/1 "Saira Condensed",sans-serif;text-align:center}
 #fps{position:absolute;left:calc(12px + var(--sal));bottom:calc(3px + var(--sab));font:600 13px/1.25 "Saira Condensed","Arial Narrow",sans-serif;color:#f5f4ee;background:rgba(12,24,19,.72);padding:1px 7px;border-radius:5px;white-space:nowrap}#fps[hidden]{display:none}.touch #fps{left:auto;right:calc(14px + var(--sar));width:164px;box-sizing:border-box;padding:0;text-align:center;font-size:12px;line-height:14px;bottom:max(1px,calc(var(--sab) - 3px));background:none;text-shadow:0 1px 3px #000,0 0 2px #000}#over .fpss{font-size:15px}
 #ckd{position:absolute;inset:0;overflow:hidden;pointer-events:none}#ckd[hidden]{display:none}#ckd canvas{position:absolute;left:0;top:0;width:320px;height:170px;transform-origin:0 0}
-#ty{font:600 15px/1.35 "Saira Condensed",sans-serif;text-align:right}#ty span{display:block;white-space:nowrap}
-#bat{height:7px;background:#34463d;border-radius:3px;margin-top:7px;overflow:hidden}#bat i{display:block;height:100%;background:#ffd21f;transform-origin:0 0}
 #msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font:700 27px/1.15 "Saira Condensed",sans-serif;text-align:center;background:var(--chalk);color:var(--ink);padding:9px 18px;border-radius:8px;max-width:88vw;opacity:0;transition:opacity .2s}
 #msg.on{opacity:1}#msg.bad{background:var(--sig);color:#190800}
 #lamps{position:absolute;left:50%;top:15%;transform:translateX(-50%);display:flex;gap:10px;background:#0b0f0d;padding:12px 14px;border-radius:12px}#lamps i{width:34px;height:34px;border-radius:50%;background:#2c1214}#lamps i.on{background:#ff1e2d;box-shadow:0 0 22px #ff1e2d}
@@ -143,9 +140,9 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 #gas{right:calc(14px + var(--sar));bottom:calc(16px + var(--sab));width:78px;height:var(--ph,118px)}#brk{right:calc(100px + var(--sar));bottom:calc(16px + var(--sab));width:78px;height:var(--ph,118px)}
 #gas.on{background:#eef5ec;color:var(--ink)}#brk.on{background:var(--sig);color:#190800}
 .touch #pad,.touch #gas,.touch #brk{display:block}
-.touch #dash{width:232px;padding:6px 10px 8px}.touch #spd{font-size:30px}.touch #spd small{display:none}.touch #brk{font-size:17px}.touch #gear{font-size:36px}.touch #ty{font-size:13px}.touch #dash .m{grid-template-columns:1fr 34px 1fr}
+.touch #brk{font-size:17px}
 .touch #btns{bottom:calc(var(--ph,118px) + 26px + var(--sab));flex-wrap:wrap;justify-content:flex-end;width:170px}
-.port .touch #dash{bottom:calc(152px + var(--sab));left:calc(12px + var(--sal));transform:none;width:min(210px,50vw)}.port #tower{width:138px;font-size:15px;line-height:21px}.port #tower div{gap:5px;padding:0 8px}.port #times{width:148px}.port #times b{font-size:25px}.port #map{width:128px;height:96px}.port #cn{width:128px;top:calc(256px + var(--sat))}.port .touch #btns{width:168px;bottom:calc(148px + var(--sab))}.port #lamps{top:36%}.port #msg{top:42%;font-size:23px}
+.port #tower{width:138px;font-size:15px;line-height:21px}.port #tower div{gap:5px;padding:0 8px}.port #times{width:148px}.port #times b{font-size:25px}.port #map{width:128px;height:96px}.port #cn{width:128px;top:calc(256px + var(--sat))}.port .touch #btns{width:168px;bottom:calc(148px + var(--sab))}.port #lamps{top:36%}.port #msg{top:42%;font-size:23px}
 .flat #cn{display:none}.flat #map{top:calc(8px + var(--sat));right:calc(180px + var(--sar));width:112px;height:80px}.flat #times{width:158px;top:calc(8px + var(--sat));padding:6px 10px}.flat #times b{font-size:23px}.flat #tower{top:calc(8px + var(--sat));padding:5px 0;font-size:14px;line-height:19px;width:140px}.flat #tower h2{padding-bottom:2px}.flat #msg{top:27%;font-size:21px}.flat .touch #btns{bottom:calc(var(--ph,118px) + 24px + var(--sab));width:auto;flex-wrap:nowrap}.flat .b{min-height:44px;min-width:46px;padding:4px 7px}
 #over{position:fixed;inset:0;background:rgba(10,22,17,.96);display:grid;place-items:center;overflow:auto;padding:calc(16px + var(--sat)) 14px calc(16px + var(--sab))}
 #over .p{width:min(560px,100%)}#over h2{font-size:42px;font-weight:800;margin-bottom:4px}#over p{margin:0 0 14px;color:var(--mute)}
@@ -167,10 +164,10 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .flat.low #map{top:calc(136px + var(--sat));width:88px;height:66px}.flat.low #wx{top:calc(203px + var(--sat))}.low #times p:nth-of-type(n+2){display:none}.low #times{padding-bottom:5px}.low .touch #btns,.low.touch #btns{bottom:calc(var(--ph,118px) + 22px + var(--sab))}
 #btns.sel>*:not(#boxp){display:none}
 #pitst{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:8px 16px 8px 10px;border-radius:12px;background:rgba(12,24,19,.93);white-space:nowrap}#pitst.hot{background:var(--sig)}#pitst.hot b,#pitst.hot span{color:#190800}#pitst b{display:block;font:700 20px/1.1 "Saira Condensed","Arial Narrow",sans-serif}#pitst b.big{font-size:34px}#pitst span{color:var(--mute);font-size:14px;line-height:1.2}#pitst em{font-style:normal;color:var(--mute)}#pitst .ty{width:38px;height:38px;font-size:16px}.flat #pitst{top:60px}
-#rc{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;padding:8px 16px 8px 12px;border-radius:12px;background:rgba(12,24,19,.94);white-space:nowrap}#rc[hidden]{display:none}.flat #rc{top:60px}.flat.ckp #rc,.flat.ckp #pitst{top:112px}.flat.ckp #msg{top:122px}.flat.ckp #lamps{top:112px}.flat #msg{top:126px}
+#rc{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;padding:8px 16px 8px 12px;border-radius:12px;background:rgba(12,24,19,.94);white-space:nowrap}#rc[hidden]{display:none}.flat #rc{top:60px}.flat #rc,.flat #pitst{top:112px}.flat #msg{top:122px}.flat #lamps{top:112px}.flat #msg{top:126px}
 #rc b{display:block;font:700 19px/1.1 "Saira Condensed","Arial Narrow",sans-serif}#rc span{color:var(--mute);font-size:14px;line-height:1.2}#rc i{width:34px;height:26px;border-radius:3px;border:1px solid #7b8a81;background:linear-gradient(135deg,#f5f4ee 0 100%)}#rc i.bw{background:linear-gradient(to bottom right,#111 49.5%,#fff 50.5%)}#rc i.pen{background:var(--sig)}#rc i.give{background:#3f86ff}#rc.pen{background:#5c1a08}#rc.pen span{color:#f3d6ca}
 /* Blick durch das Visier */
-#visor{position:absolute;inset:0;display:none;box-shadow:inset 0 0 70px 6px rgba(0,0,0,.42);background:linear-gradient(rgba(6,8,9,.5),rgba(6,8,9,0) 7%)}.ckp #visor{display:block}
+#visor{position:absolute;inset:0;box-shadow:inset 0 0 70px 6px rgba(0,0,0,.42);background:linear-gradient(rgba(6,8,9,.5),rgba(6,8,9,0) 7%)}
 #drops{position:absolute;inset:0;width:100%;height:100%}#drops[hidden]{display:none}
 #wx{right:calc(12px + var(--sar));top:calc(318px + var(--sat));width:172px;padding:7px 10px;display:flex;gap:9px;align-items:center}#wx[hidden]{display:none}#wx svg{width:32px;height:32px;flex:none}#wx b{display:block;font:700 16px/1.1 "Saira Condensed","Arial Narrow",sans-serif}#wx span{display:block;font:500 13px/1.2 "Saira Condensed","Arial Narrow",sans-serif;color:var(--mute)}
 .flat #wx{right:auto;left:calc(12px + var(--sal));top:calc(232px + var(--sat));width:140px;padding:5px 8px;gap:7px}.flat #wx{width:max-content;min-width:140px;max-width:168px}.flat #wx svg{width:24px;height:24px}.flat #wx b{font-size:13px;white-space:nowrap}.flat #wx span{font-size:11.5px;white-space:nowrap}
@@ -179,15 +176,12 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 #wxdyn{display:flex;gap:10px;align-items:center;background:var(--ink2);border-radius:8px;padding:8px 10px}#wxdyn[hidden],#o-wx[hidden]{display:none}#wxdyn svg{width:30px;height:30px;flex:none}#wxdyn b{display:block;font-size:15px;font-weight:600;line-height:1.25}#wxdyn span{font-size:14px;color:var(--mute)}
 #boxp[hidden],#b-wing[hidden]{display:none!important}#boxp:has(#b-wing:not([hidden])) [data-t]{width:48px}body:not(.port):has(#boxp:not([hidden])) #hud #pitst{left:36%}#boxp #b-wing{width:88px;border-left:0;background:var(--ink2);color:var(--chalk)}#boxp #b-wing b{font:700 16px/1.1 "Saira Condensed",sans-serif;height:auto}#boxp #b-wing small{font-size:12px;color:var(--mute)}#boxp #b-wing[aria-pressed=true]{background:var(--chalk);color:var(--ink)}#boxp #b-wing[aria-pressed=true] small{color:#4a5a52}#boxp button.tip span::after{content:" ●";color:#54d17a}#rc i.wx{background:#7fd4ff}#rc i.ye{background:#ffd21f}#rc i.sc{background:#ff8a14}#rc i.gr{background:#2fbf5b}#rc i.rd{background:#e3202c}#flag.rd{display:block;background:#e3202c}#over .rt{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}#over .rt button{flex:1;min-width:84px;min-height:54px;border-radius:9px;background:var(--ink2);font:600 15px "Saira Condensed",sans-serif;display:grid;place-items:center;gap:3px;padding:6px}#over .rt button[aria-pressed=true]{background:var(--chalk);color:var(--ink)}
 #flag{position:absolute;left:0;right:0;top:0;height:6px;display:none}#flag.ye{display:block;background:#ffd21f}#flag.sc{display:block;background:repeating-linear-gradient(90deg,#ff8a14 0 40px,#3a2408 40px 60px)}#flag.gr{display:block;background:#2fbf5b}
-#tower .fl{margin:0 6px 4px;padding:0 5px;border-radius:4px;background:#ffd21f;color:#17130a;font-weight:700;white-space:nowrap}#tower .fl.sc{background:#ff8a14}#tower .fl.rd{background:#e3202c;color:#fff}#tower .fl.gr{background:#2fbf5b}#ty b{font-weight:600}
+#tower .fl{margin:0 6px 4px;padding:0 5px;border-radius:4px;background:#ffd21f;color:#17130a;font-weight:700;white-space:nowrap}#tower .fl.sc{background:#ff8a14}#tower .fl.rd{background:#e3202c;color:#fff}#tower .fl.gr{background:#2fbf5b}
 #drs{min-height:36px;display:grid;place-items:center;min-width:58px;border-radius:9px;background:rgba(12,24,19,.6);color:#8fa197;font:700 16px "Saira Condensed",sans-serif;pointer-events:none}#pith{align-self:center;padding:3px 8px;border-radius:7px;background:rgba(12,24,19,.6);color:#c9d3cc;font:600 13px/1.2 "Saira Condensed",sans-serif;white-space:nowrap;pointer-events:none}#pith.hot{background:var(--sig);color:#190800}#pith[hidden]{display:none}#drs.on{background:#54d17a;color:#0b2114}
 .flat .seg button{font:500 16px "Saira Condensed","Arial Narrow",sans-serif;padding:4px 1px;min-width:0}.flat .seg button[aria-pressed=true]{font-weight:700}
 #o-wx{display:grid;grid-template-columns:1fr 1fr}
 #pad{top:0;height:100%}
-/* Kompakte Tempoanzeige am unteren Rand, damit das Auto in der Außensicht frei bleibt */
-#dash{width:236px;bottom:calc(6px + var(--sab));padding:6px 11px 7px}#rpm{height:6px;margin-bottom:3px}#spd{font-size:28px}#gear{font-size:32px}#dash .m{grid-template-columns:1fr 34px 1fr}#ty{font-size:13px;line-height:1.15}#bat{height:4px;margin-top:4px}
-.touch #dash{width:184px;bottom:calc(3px + var(--sab));padding:4px 9px 5px}.touch #rpm{height:4px;margin-bottom:1px}.touch #spd{font-size:22px}.touch #gear{font-size:25px}.touch #ty{font-size:11px;line-height:1.1}.touch #dash .m{grid-template-columns:1fr 24px 1fr}.touch #bat{height:3px;margin-top:2px}
-.ckp #dash{display:none}.ckp #btn2 .b,.ckp #btns .b{background:rgba(12,24,19,.72)}.ckp #btns .b.on{background:var(--chalk)}.ckp #btns .b.hot{background:var(--sig)}
+#btn2 .b,#btns .b{background:rgba(12,24,19,.72)}#btns .b.on{background:var(--chalk)}#btns .b.hot{background:var(--sig)}
 /* Hinweise: quer mittig unter dem Rückspiegel, im Hochformat rechts unter Karte und Wetter. Es ist immer nur einer zu sehen. */
 #hud #msg,#hud #rc,#hud #pitst{left:auto;right:calc(12px + var(--sar));top:var(--my,392px);transform:none;max-width:262px;padding:6px 11px;gap:8px;border-radius:9px}
 #hud #msg{font-size:16px;text-align:right;width:max-content}
@@ -196,7 +190,13 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{right:auto;left:50%;top:var(--my,100px);transform:translateX(-50%);text-align:center;max-width:none;white-space:nowrap}body:not(.port) #hud #rc,body:not(.port) #hud #pitst{text-align:left}
 #b-fs{min-width:46px;padding:4px 6px}
 #hud:has(#rc:not([hidden])) #pitst{display:none}
-.flat.ckp #hud #lamps{top:54px}
+.flat #hud #lamps{top:54px}
+/* Ergebnis und Auswertung: Kopf und Knöpfe bleiben stehen, dazwischen rollt die Liste */
+#over .hdx{position:sticky;top:calc(-16px - var(--sat));z-index:2;background:#0a1611;padding:calc(6px + var(--sat)) 0 8px;margin-bottom:4px}.flat #over .hdx{top:calc(-12px - var(--sat));display:flex;align-items:center;justify-content:space-between;gap:14px}.flat #over .hdx h2{margin:0}.flat #over .hdx p{margin:0;font-size:14px}.flat #over .hdx .seg{flex:0 1 350px}#over .hdx .seg button{min-height:36px;font-size:15px}
+#over .plot{display:block;width:100%;height:auto;margin:0 0 8px}#over .plot text{fill:#b4c2b9;font:600 12px "Saira Condensed","Arial Narrow",sans-serif}#over .plot .mex{fill:#ffd21f;font-size:15px}
+#over .lp td,#over .lp th{text-align:right}#over .lp td:last-child{text-align:left;color:var(--mute)}#over .lp tr.me td:last-child{color:var(--ink)}#over .lp .ty{width:24px;height:24px;border-width:4px;font-size:11px}#over .rf td:nth-child(3){width:62%}
+.stb{display:flex;gap:2px;height:20px}.stb i{font:700 13px/20px "Saira Condensed","Arial Narrow",sans-serif;color:#10211b;border-radius:3px;overflow:hidden;white-space:nowrap;text-align:left;padding-left:5px}
+#drs.rdy{box-shadow:inset 0 0 0 2px #54d17a;color:#54d17a}
 </style>
 <div id="hud" hidden>
   <div id="visor"></div>
@@ -210,7 +210,6 @@ body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{r
   <div id="wx" class="bx" hidden></div>
   <div id="lamps" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg" role="status"></div>
-  <div id="dash" class="bx num"><div id="rpm"></div><div class="m"><div id="spd">0</div><div id="gear">N</div><div id="ty"></div></div><div id="bat"><i></i></div></div>
   <div id="pad" aria-label="Lenken: Daumen aufsetzen und seitlich ziehen"></div><button id="brk">Bremse</button><button id="gas">Gas</button>
   <div id="btns"><span id="drs">DRS</span><span id="pith" hidden></span><div id="boxp" hidden role="group" aria-label="Reifen für den Boxenstopp"></div></div>
   <div id="pitst" class="num" hidden></div>
@@ -236,8 +235,8 @@ body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{r
 <script src="gegner.js"></script>
 <script src="qualifying.js"></script>
 <script src="rennleitung.js"></script>
+<script src="ergebnis.js"></script>
 <script src="effekte.js"></script>
-<script src="bewegung.js"></script>
 <script src="game.js"></script>
 <script>
 // Als App gestartet: Vollbildknöpfe ausblenden. Offline-Kopie: zuerst das Netz, damit neue Versionen sofort ankommen

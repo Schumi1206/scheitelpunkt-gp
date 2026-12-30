@@ -37,7 +37,7 @@ function spinStep(c, dt) {
 /* Strategie, einmal je Runde kurz vor der Boxeneinfahrt: geplanter Stopp, Undercut, Antwort auf den Verfolger, kein Doppelstopp */
 function aiPlan(c) {
   if (c.box || c.pit || c.fin != null || c.out || c.dist <= 0 || c.mLap === curLap(c)) return; const r = T.rel(c.s) - T.rel(T.pit.way.s[0]); if (r < -330 || r > -120) return;
-  const n = c.mLap = curLap(c), left = G.laps - n, dry = G.w.wet < .15; if (left < 1) return; const last = left === 1, need = needs2(c) && dry, on = G.cars.some(o => o !== c && o.tm === c.tm && (o.pit && !o.pit.done || o.box && T.rel(o.s - c.s) > 0 && T.rel(o.s - c.s) < 400)); let go = false;
+  const n = c.mLap = curLap(c), left = toGo(c), dry = G.w.wet < .15; if (left < 1) return; const last = left === 1, need = needs2(c) && dry, on = G.cars.some(o => o !== c && o.tm === c.tm && (o.pit && !o.pit.done || o.box && T.rel(o.s - c.s) > 0 && T.rel(o.s - c.s) < 400)); let go = false;
   if (need) {
     go = n >= c.plan || c.wear > .62; const near = o => o !== c && running(o) && !o.pit;
     if (!go && c.stuck2 > lapSec() * .55 && n >= c.plan - 2 && c.wear > .15) go = true; // festgefahren hinter einem Auto: Undercut

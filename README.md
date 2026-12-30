@@ -22,13 +22,14 @@ Die Seite im Browser öffnen. Am iPhone in Safari „Teilen“ und „Zum Home-B
 | `qualifying.js` | Qualifying und Startaufstellung |
 | `reifen.js` | Reifentemperatur |
 | `effekte.js` | Rauch, Staub, Funken, glühende Bremsen |
-| `bewegung.js` | Bewegungsunschärfe |
+| `ergebnis.js` | Zieleinlauf, Ergebnis und Rennauswertung |
+| `pruefen.html`, `pruefung.js` | Prüfprogramm für Streckendateien |
 | `tracks/` | eine Datei je Strecke |
 
 Kein Bauschritt nötig. Lokal testen: `python3 -m http.server` im Ordner starten und `http://localhost:8000` öffnen.
 
 ## Neue Strecke
 
-`tracks/spielberg.js` kopieren, Werte ändern und in `index.html` eine weitere `<script>`-Zeile einfügen. Die Felder sind am Dateianfang erklärt.
+`tracks/spielberg.js` kopieren, Werte ändern und in `index.html` und `pruefen.html` eine weitere `<script>`-Zeile einfügen. Die Felder sind am Dateianfang erklärt. Danach `pruefen.html` öffnen: Die Seite meldet Knicke, Engstellen, Kreuzungen, falsche Boxenmaße und vergleicht Länge und Rundenzeit mit echten Werten.
 
 Fremde Bestandteile stehen in `THIRD_PARTY.md`.

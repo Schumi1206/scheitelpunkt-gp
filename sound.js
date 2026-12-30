@@ -86,7 +86,7 @@ function soundGraph(A, dest, kind) {
   };
 }
 
-function makeSound(O, G, inp, GEAR, rpmOf, getCam) {
+function makeSound(O, G, inp, GEAR, rpmOf) {
   let A, S, sil, eng, bp, altOn = false, altT = 0, last = 0;
   const wav = (d, SR) => { const n = d.length, b = new DataView(new ArrayBuffer(44 + n * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, SR, true); b.setUint32(28, SR * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, clamp(d[i], -1, 1) * 32000, true); return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })); };
   const el = (src, loop) => { const e = document.createElement('audio'); e.src = src; e.loop = loop; e.preload = 'auto'; e.playsInline = true; e.preservesPitch = e.webkitPreservesPitch = false; e.setAttribute('x-webkit-airplay', 'deny'); return e; };
@@ -120,7 +120,7 @@ function makeSound(O, G, inp, GEAR, rpmOf, getCam) {
     state(p) {
       let o = null, bd = 90; for (const c of G.cars) if (c !== p && !c.gone) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; o = c; } }
       const C = Math.cos(p.h), Z = Math.sin(p.h), opp = o && G.state === 'go' ? { d: bd, q: rpmOf(o.v), off: (o.ax || 0) < -3, dv: ((o.v * Math.cos(o.h) - p.v * C) * (o.x - p.x) + (o.v * Math.sin(o.h) - p.v * Z) * (o.z - p.z)) / Math.max(1, bd), side: (-(o.x - p.x) * Z + (o.z - p.z) * C) / Math.max(4, bd) } : null;
-      return { gears: GEAR, v: p.v, th: p.pit && p.pit.st !== 'man' ? (p.pit.st === 'stop' ? 0 : .35) : p.fin != null ? .4 : inp.thr * (inp.brk > .1 ? 0 : 1), br: p.br || 0, slide: p.slide || 0, sf: p.sf, pit: !!p.pit && p.pit.st !== 'man', idle: G.state === 'lights' || p.v < 3, cockpit: getCam() === 3, rain: G.w?.rain, wet: G.w?.wet, opp };
+      return { gears: GEAR, v: p.v, th: p.pit && p.pit.st !== 'man' ? (p.pit.st === 'stop' ? 0 : .35) : p.fin != null ? .4 : inp.thr * (inp.brk > .1 ? 0 : 1), br: p.br || 0, slide: p.slide || 0, sf: p.sf, pit: !!p.pit && p.pit.st !== 'man', idle: G.state === 'lights' || p.v < 3, cockpit: true, rain: G.w?.rain, wet: G.w?.wet, opp };
     },
     update(p) {
       const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (!O.snd) return;

@@ -4,13 +4,19 @@
 
    Neue Strecke anlegen: diese Datei kopieren, Werte ändern, in index.html unter "Strecken" einbinden.
    points: [x, z, höhe] in Metern, in Fahrtrichtung, geschlossen. Erster Punkt = Start/Ziel. x nach Osten, z nach Süden.
-   pit:    side 1 = rechts, -1 = links; a/b Einfahrt und Limitbeginn, c/e Limitende und Ausfahrt, box Stellplätze, in Metern ab Startlinie.
-           path (freiwillig): eigener Weg [Meter, Abstand zur Streckenmitte, 1 = nächste Kurve innen abkürzen]. */
+   length, pole: echte Länge in m und echte Pole-Zeit in s (freiwillig). Damit vergleicht pruefen.html die Strecke mit der Wirklichkeit.
+   car:    df = Abtrieb, 1 = mittel, weniger für schnelle Strecken (0.8), mehr für enge (1.15). wear = Reifenverschleiß, 1 = normal.
+   pit:    side 1 = rechts, -1 = links; a/b Einfahrt und Limitbeginn, c/e Limitende und Ausfahrt, box Stellplätze, in Metern ab Startlinie; limit = Tempolimit in km/h (Vorgabe 80).
+           path (freiwillig): eigener Weg [Meter, Abstand zur Streckenmitte, 1 = nächste Kurve innen abkürzen].
+   drs:    [von, bis, Messpunkt] als Anteil der Runde. Am Messpunkt zählt der Abstand zum Auto davor.
+   Danach pruefen.html öffnen: Es meldet Knicke, Engstellen, Kreuzungen und falsche Werte. */
 registerTrack({
   id: 'spielberg',
   name: 'Spielberg',
   country: 'Österreich, Steiermark',
   width: 12.2,
+  length: 4326, pole: 66.113, // echte Länge in m und Pole-Zeit 2026 in s, nur für die Streckenprüfung
+  car: { df: 1 }, wear: 1, // Abtrieb (1 = mittel) und Reifenverschleiß (1 = normal)
   points: [
     [-0.01, -0.03, 2.91], [-17.55, 4.65, 3.19], [-35.11, 9.31, 3.48], [-52.66, 13.96, 3.78], [-70.21, 18.62, 4.08], [-87.76, 23.30, 4.39], [-105.29, 28.03, 4.69], [-122.82, 32.79, 4.99],
     [-140.34, 37.55, 5.30], [-157.87, 42.31, 5.66], [-175.39, 47.08, 6.13], [-192.92, 51.84, 6.75], [-210.44, 56.60, 7.48], [-227.97, 61.36, 8.25], [-245.49, 66.12, 9.02], [-263.02, 70.88, 9.80],
@@ -45,7 +51,7 @@ registerTrack({
   ],
   // Boxengasse wie vor Ort: weiße Linie rechts ab 50 m vor Kurve 9, Einfahrt zwischen Kurve 9 und 10,
   // innen an Kurve 10 vorbei, Ausfahrt rechts nach Kurve 1. Genaue Maße geschätzt.
-  pit: { side: 1, a: -640, b: -375, c: 225, e: 500, box: -44, line: -763, path: [[-606, 4.1], [-575, 5], [-530, 12], [-497, 14.5, 1], [-388, 15.6], [238, 15.6, 1], [398, 12], [440, 6.5], [486, 4.1]] },
+  pit: { side: 1, a: -640, b: -375, c: 225, e: 500, box: -44, line: -763, limit: 80, path: [[-606, 4.1], [-575, 5], [-530, 12], [-497, 14.5, 1], [-388, 15.6], [238, 15.6, 1], [398, 12], [440, 6.5], [486, 4.1]] },
   // Kurvennamen: [Anteil der Runde 0..1, Name]
   corners: [
     [.076, 'Kurve 1'], [.212, 'Kurve 2'], [.294, 'Kurve 3'], [.484, 'Kurve 4'], [.530, 'Kurve 5'],
@@ -55,7 +61,7 @@ registerTrack({
   // Lage der Farbflächen nach Beschreibung angenähert. [von, bis in m ab Startlinie, Seite, Art]
   runoff: [[250, 455, -1, 'flagge'], [1190, 1370, -1, 'asphalt'], [-720, -520, -1, 'flagge+kies'], [-500, -290, -1, 'flagge+kies']],
   sausage: [[330, 385, -1], [1285, 1330, -1]],
-  // DRS-Zonen: [von, bis] als Anteil der Runde
-  drs: [[.930, .062], [.105, .284], [.320, .472]],
+  // DRS-Zonen: [von, bis, Messpunkt] als Anteil der Runde. Messpunkte angenähert: jeweils vor der Kurve, die auf die Gerade führt
+  drs: [[.930, .062, .889], [.105, .284, .068], [.320, .472, .286]],
   scenery: { trees: 1700, peaks: 430, snow: 370, seed: 11 }
 });

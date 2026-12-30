@@ -25,7 +25,7 @@ function spark(c, x, n, k = 1, z0 = 0) {
 function wheelPuff(c, i, o) { const [x, z] = WHEELS[i], C = Math.cos(c.h), S = Math.sin(c.h), k = o.k ?? .25; puff(c.x + C * (x - .2) - S * z, c.o.position.y + .18, c.z + S * (x - .2) + C * z, { vx: C * c.v * k, vz: S * c.v * k, ...o }); }
 const every = (c, k, hz, dt) => { const q = 'fx' + k; c[q] = (c[q] || 0) + hz * dt; const n = Math.min(3, c[q] | 0); c[q] -= c[q] | 0; return n; };
 function carFx(c, dt) {
-  const d = cam.position.distanceTo(c.o.position); if (d > 170 || c.gone) return; const v = c.v, wet = lw(c), dry = wet < .12, own = c.me && camMode === 3; let n;
+  const d = cam.position.distanceTo(c.o.position); if (d > 170 || c.gone) return; const v = c.v, wet = lw(c), dry = wet < .12, own = c.me; let n;
   // Blockierende Räder und Dreher: dünner Rauch entsteht am Aufstandspunkt, wird vom Auto mitgerissen und bleibt in Bodennähe
   const lk = !c.spin && (c.e?.k === 'lock' && c.e.t > .3 || c.me && c.lockT > 0); if (dry && v > 9 && (c.spin && !c.spin.re || lk)) {
     if (lk && c.lw == null) { const t = nextTurn(c.s); c.lw = t && t.t.sd > 0 ? 1 : 0; } // das entlastete, kurveninnere Vorderrad blockiert

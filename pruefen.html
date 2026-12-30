@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="de-AT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Streckenprüfung</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#10211b;color:#f5f4ee;font:16px/1.5 system-ui,sans-serif;padding:20px 16px 60px}main{max-width:900px;margin:auto}h1{font-size:26px;margin:0 0 4px}p{color:#b4c2b9;margin:0 0 18px}a{color:#ff9a6e}
+section{background:#1c332a;border-radius:12px;padding:16px;margin:0 0 16px}h2{margin:0;font-size:20px}h2 small{font-weight:400;color:#b4c2b9;font-size:14px;margin-left:8px}canvas{width:100%;height:auto;display:block;margin:12px 0}ul{list-style:none;margin:0;padding:0}li{padding:7px 0;border-top:1px solid #35503f;display:grid;grid-template-columns:78px 1fr;gap:10px}li b{font-size:13px;line-height:24px}li.fehler b{color:#ff8a5c}li.warnung b{color:#ffd21f}li.ok b{color:#54d17a}li small{color:#b4c2b9}
+</style></head><body><main><h1>Streckenprüfung</h1><p>Prüft alle eingebundenen Streckendateien auf Knicke, Engstellen, Kreuzungen, Boxengasse und Rundenzeit. <a href="index.html">Zum Spiel</a></p><div id="aus">Wird berechnet …</div></main>
+<script>const TRACKS=[];function registerTrack(t){TRACKS.push(t)}</script>
+<!-- Strecken: dieselben Zeilen wie in index.html -->
+<script src="tracks/spielberg.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="engine.js"></script>
+<script src="pruefung.js"></script>
+<script>
+setTimeout(() => {
+  const out = document.getElementById('aus'); out.textContent = ''; window.ERG = [];
+  for (const d of TRACKS) {
+    const { R, T } = checkTrack(d), se = document.createElement('section'), h = document.createElement('h2'), n = k => R.filter(r => r.art === k).length; window.ERG.push({ id: d.id, R }); h.textContent = d.name; const sm = document.createElement('small'); sm.textContent = `${n('fehler')} Fehler, ${n('warnung')} Warnungen`; h.append(sm); se.append(h);
+    const nr = R.filter(r => r.x != null); if (T) { const c = document.createElement('canvas'), x = c.getContext('2d'), X = [...T.X], Z = [...T.Z], x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), W = 1200, H = Math.min(900, Math.max(360, W * (z1 - z0) / (x1 - x0))), s = Math.min((W - 90) / (x1 - x0), (H - 90) / (z1 - z0)), m = (a, b) => [W / 2 + (a - (x0 + x1) / 2) * s, H / 2 + (b - (z0 + z1) / 2) * s]; c.width = W; c.height = H; x.lineJoin = 'round'; x.strokeStyle = '#f5f4ee'; x.lineWidth = Math.max(4, T.w * s); x.beginPath(); for (let i = 0; i <= T.N; i++) x.lineTo(...m(T.X[i % T.N], T.Z[i % T.N])); x.stroke(); x.strokeStyle = '#7fd4ff'; x.lineWidth = Math.max(3, 5 * s); x.beginPath(); T.pit.way.x.forEach((a, i) => x.lineTo(...m(a, T.pit.way.z[i]))); x.stroke(); const [a, b] = m(T.X[0], T.Z[0]); x.fillStyle = '#54d17a'; x.beginPath(); x.arc(a, b, 11, 0, 7); x.fill(); nr.forEach((r, i) => { const [a, b] = m(r.x, r.z); x.fillStyle = r.art === 'fehler' ? '#ff5a1f' : '#ffd21f'; x.beginPath(); x.arc(a, b, 19, 0, 7); x.fill(); x.fillStyle = '#10211b'; x.font = '700 22px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, a, b + 1); }); se.append(c); }
+    const ul = document.createElement('ul'); for (const r of [...R].sort((a, b) => 'fwo'.indexOf(a.art[0]) - 'fwo'.indexOf(b.art[0]))) { const li = document.createElement('li'), b = document.createElement('b'), sp = document.createElement('span'), k = nr.indexOf(r); li.className = r.art; b.textContent = { fehler: 'Fehler', warnung: 'Warnung', ok: 'In Ordnung' }[r.art] + (k >= 0 ? ` ${k + 1}` : ''); sp.textContent = r.text + (r.s != null ? ` (bei ${r.s} m)` : ''); li.append(b, sp); ul.append(li); } se.append(ul); out.append(se);
+  }
+}, 30);
+</script></body></html>
