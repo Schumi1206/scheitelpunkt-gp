@@ -43,7 +43,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;ba
 #menu .sub{color:var(--mute);margin:4px 0 0}
 #menu .pane>*{flex:none}
 .trk{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory}
-.trk button{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;text-align:left;background:var(--ink2);border-radius:10px;padding:12px}
+.trk button{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;text-align:left;background:var(--ink2);border-radius:10px;padding:12px}
 .trk button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sig)}
 .trk svg{width:104px;height:84px}.trk b{font:700 24px/1.1 "Saira Condensed",sans-serif;display:block}.trk span{color:var(--mute);font-size:14px;display:block}
 .row{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center}
@@ -69,10 +69,10 @@ kbd{font:500 13px Saira,sans-serif;background:var(--ink2);border-radius:4px;padd
 .row.mode{display:contents}.row.mode>span{display:none}
 /* Handy quer: zwei Spalten, die Auswahl steht unter ihrer Beschriftung */
 .flat #menu .pane{display:grid;grid-template-columns:1fr 1fr;align-content:start;grid-auto-rows:max-content;gap:6px 12px;padding:calc(10px + var(--sat)) 16px calc(12px + var(--sab)) calc(16px + var(--sal));width:min(500px,62%)}.flat #menu .pane>*{grid-column:1/-1}.flat #menu .pane>.row{grid-column:auto;display:block}.flat #menu .pane>.row.wide{grid-column:1/-1}.flat .row.mode>span{display:block}.flat #menu .pane>.row>span{display:block;font-size:13px;line-height:1.1;margin:0 0 3px 2px}
-.flat #menu h1{font-size:25px}.flat #menu .sub{margin:0;font-size:13px;line-height:1.2}.flat #m-fs{width:38px;height:36px}.flat .trk button{grid-template-columns:62px 1fr;gap:12px;padding:5px 10px}.flat .trk svg{width:62px;height:44px}.flat .trk b{font-size:20px}.flat .trk div{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline}.flat .trk span{font-size:13px;line-height:1.25}.flat #menu .pane>.row .seg button{min-height:32px}.flat #menu .pane>.row #o-wx{grid-template-columns:repeat(4,1fr)}.flat #wxdyn{padding:1px 10px;height:38px}.flat #wxdyn>div{line-height:1}.flat #wxdyn svg{width:24px;height:24px}.flat #wxdyn b{font-size:14px;line-height:1.15;white-space:nowrap}.flat #wxdyn span{font-size:12.5px;line-height:1.1}.flat #menu .pane>.row #o-wx button{padding:0}.flat #menu .go{min-height:46px;font-size:23px}.flat #menu details{padding-top:7px}.flat #menu .stick{padding:6px 0 calc(12px + var(--sab));bottom:calc(-12px - var(--sab));margin:0 0 calc(-12px - var(--sab))}
+.flat #menu h1{font-size:25px}.flat #menu .sub{margin:0;font-size:13px;line-height:1.2}.flat #m-fs{width:38px;height:36px}.trk button:not(:only-child){flex-basis:84%}.flat .trk{gap:10px}.flat .trk button{grid-template-columns:50px 1fr;gap:10px;padding:5px 9px}.flat .trk button:not(:only-child){flex-basis:calc(50% - 5px)}.flat .trk svg{width:50px;height:46px}.flat .trk b{font-size:19px}.flat .trk div{min-width:0}.flat .trk .ct{display:none}.flat .trk span{font-size:12.5px;line-height:1.25;white-space:nowrap}.flat #menu .pane>.row .seg button{min-height:32px}.flat #menu .pane>.row #o-wx{grid-template-columns:repeat(4,1fr)}.flat #wxdyn{padding:1px 10px;height:38px}.flat #wxdyn>div{line-height:1}.flat #wxdyn svg{width:24px;height:24px}.flat #wxdyn b{font-size:14px;line-height:1.15;white-space:nowrap}.flat #wxdyn span{font-size:12.5px;line-height:1.1}.flat #menu .pane>.row #o-wx button{padding:0}.flat #menu .go{min-height:46px;font-size:23px}.flat #menu details{padding-top:7px}.flat #menu .stick{padding:6px 0 calc(12px + var(--sab));bottom:calc(-12px - var(--sab));margin:0 0 calc(-12px - var(--sab))}
 </style>
 <main id="menu" hidden><div class="pane">
-  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub"><span id="m-sub">vier Reifentypen.</span> <small>Stand 30.12.2026, 10:50</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
+  <div class="hd"><div><h1>Scheitelpunkt GP</h1><p class="sub"><span id="m-sub">vier Reifentypen.</span> <small>Stand 30.12.2026, 12:42</small></p></div><span class="hdr"><button class="fsb" id="m-fs" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="c" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></span></div>
   <p id="fsn" hidden>Dieses Gerät erlaubt Webseiten kein Vollbild. Am iPhone: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel über das neue Symbol starten.</p>
   <div class="trk" id="trk"></div>
   <div class="row mode"><span>Modus</span><div class="seg" id="o-mode"></div></div>
@@ -223,6 +223,7 @@ body:not(.port) #hud #msg,body:not(.port) #hud #rc,body:not(.port) #hud #pitst{r
 <script>const TRACKS=[];function registerTrack(t){TRACKS.push(t)}</script>
 <!-- Strecken: für jede weitere Strecke eine Zeile ergänzen -->
 <script src="tracks/spielberg.js"></script>
+<script src="tracks/silverstone.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="engine.js"></script>
 <script src="crew.js"></script>

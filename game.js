@@ -279,7 +279,7 @@ function giveBack() {
 }
 // Meldung der Rennleitung
 let rcT = 0; function rc(k, a, b, ms = 2600) { if (G.done) return; $('msg').className = ''; const e = $('rc'), h = `<i class="${k}"></i><div><b></b><span></span></div>`; if (rc.k !== k) { e.innerHTML = h; rc.k = k; } e.querySelector('b').textContent = a; e.querySelector('span').textContent = b; e.className = 'num ' + k; e.hidden = false; clearTimeout(rcT); rcT = setTimeout(() => e.hidden = true, ms); }
-function follow(c) { const l = T.locate(c.x, c.z, c.s), d = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; if (c.me) paceStep(c, d, G.dt); advance(c, d); }
+function follow(c) { const l = T.whereIs(c), d = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; if (c.me) paceStep(c, d, G.dt); advance(c, d); }
 function advance(c, d) {
   const a = c.dist; c.dist += d; const L = T.L;
   // DRS-Messpunkt vor jeder Zone: Wer dort höchstens eine Sekunde hinter dem Auto davor ist, darf in der Zone öffnen
@@ -432,7 +432,7 @@ function stepPit(c, dt) {
   if (c.v > .3) c.h = wrapA(c.h + wrapA(pitHead(P, P.d) - c.h) * Math.min(1, dt * 14));
   const ld = P.d + c.v * .12, kr = wrapA(pitHead(P, ld + 3) - pitHead(P, ld - 3)) / 6, go = smooth(.2, 2.5, c.v); pitSteer(c, kr * go, dt);
   c.r = c.v * c.kr; c.ay = c.r * c.v; c.st = clamp(c.r * 1.1, -1, 1); c.x = x; c.z = z; P.y = n.y; P.sl = n.sl; c.sf = 'road'; c.slide = 0;
-  const l = T.locate(x, z, c.s), ds = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; advance(c, ds);
+  const l = T.whereIs(c, x, z), ds = T.rel(l.s - c.s); c.s = l.s; c.lat = l.lat; advance(c, ds);
   // Ab dem Ende des Tempolimits fährt der Spieler wieder selbst
   if (c.me && !G.demo && c.fin == null && P.done && P.d >= w.out) { Object.assign(P, { st: 'man', man: 1, l: 0 }); c.vy = 0; c.off = false; c.pitEnd = 0; inp.steer = clamp(c.r, -.3, .3); msg('Du fährst!', 1300); return; }
   if (P.d > w.len - 3) { if (c.me) msg('Du fährst wieder selbst', 1500); c.pit = null; c.vy = 0; c.r = 0; c.off = false; c.lat0 = c.lat; c.pitEnd = P.srv ? 0 : G.t + 2.2; }
@@ -763,7 +763,8 @@ function segs() {
 function cards() {
   { const t = $('m-sub'), n = T.d.corners.length, W = ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf']; t.textContent = `${O.cars} Autos, ${W[n] || n} Kurven, vier Reifentypen.`; }
   { const r = T.pit.way.s[0], L = T.d.corners.filter(([f]) => T.rel(f * T.L - r) < 60 && T.rel(f * T.L - r) > -T.L * .3).at(-1) || T.d.corners.at(-1); $('h-box').textContent = `Zum Stopp hältst du dich nach ${L[1]} ${pitSd()} und bremst bis zur Limitlinie auf ${T.pit.limit} km/h`; $('h-drs').hidden = !T.det.length; }
-  $('trk').innerHTML = TRACKS.map((d, i) => { const P = d.points, xs = P.map(p => p[0]), zs = P.map(p => p[1]), x = Math.min(...xs), z = Math.min(...zs), w = Math.max(...xs) - x, h = Math.max(...zs) - z, m = Math.max(w, h) * .07, r = store.get(recKey(d.id)), cu = new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal'), km = i === O.track && T ? T.L : cu.getLength(); return `<button aria-pressed="${i === O.track}"><svg viewBox="${x - m} ${z - m} ${w + 2 * m} ${h + 2 * m}"><path d="M${cu.getPoints(160).map(p => p.x.toFixed(0) + ' ' + p.z.toFixed(0)).join('L')}Z" fill="none" stroke="#f5f4ee" stroke-width="${m * .55}" stroke-linejoin="round"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="${m * .75}" fill="#ff5a1f"/></svg><div><span class="ct"></span><b></b><span>${(km / 1000).toFixed(2).replace('.', ',')} km, ${Math.round(Math.max(...P.map(p => p[2])) - Math.min(...P.map(p => p[2])))} m Höhe</span><span>Bestzeit ${r ? fmt(r.t) : 'noch keine'}</span></div></button>`; }).join('');
+  $('trk').innerHTML = TRACKS.map((d, i) => { const P = d.points, xs = P.map(p => p[0]), zs = P.map(p => p[1]), x = Math.min(...xs), z = Math.min(...zs), w = Math.max(...xs) - x, h = Math.max(...zs) - z, m = Math.max(w, h) * .07, r = store.get(recKey(d.id)), cu = new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal'), km = d.length || (i === O.track && T ? T.L : cu.getLength()); return `<button aria-pressed="${i === O.track}"><svg viewBox="${x - m} ${z - m} ${w + 2 * m} ${h + 2 * m}"><path d="M${cu.getPoints(160).map(p => p.x.toFixed(0) + ' ' + p.z.toFixed(0)).join('L')}Z" fill="none" stroke="#f5f4ee" stroke-width="${m * .55}" stroke-linejoin="round"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="${m * .75}" fill="#ff5a1f"/></svg><div><span class="ct"></span><b></b><span>${(km / 1000).toFixed(2).replace('.', ',')} km, ${Math.round(Math.max(...P.map(p => p[2])) - Math.min(...P.map(p => p[2])))} m Höhe</span><span>Bestzeit ${r ? fmt(r.t) : 'noch keine'}</span></div></button>`; }).join('');
+  { const b = $('trk').children[O.track]; if (b) $('trk').scrollLeft = b.offsetLeft - $('trk').offsetLeft - 20; }
   [...$('trk').children].forEach((b, i) => { b.querySelector('b').textContent = TRACKS[i].name; b.querySelector('.ct').textContent = TRACKS[i].country; b.onclick = () => { if (i === O.track) return; O.track = i; store.set('opt', O); later(); }; });
 }
 function later() { $('load').hidden = false; $('lp').textContent = 'Strecke wird aufgebaut …'; setTimeout(() => { showcase(); $('load').hidden = true; }, 60); }

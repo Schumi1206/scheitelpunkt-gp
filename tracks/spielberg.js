@@ -7,7 +7,7 @@
    length, pole: echte Länge in m und echte Pole-Zeit in s (freiwillig). Damit vergleicht pruefen.html die Strecke mit der Wirklichkeit.
    car:    df = Abtrieb, 1 = mittel, weniger für schnelle Strecken (0.8), mehr für enge (1.15). wear = Reifenverschleiß, 1 = normal.
    pit:    side 1 = rechts, -1 = links; a/b Einfahrt und Limitbeginn, c/e Limitende und Ausfahrt, box Stellplätze, in Metern ab Startlinie; limit = Tempolimit in km/h (Vorgabe 80).
-           path (freiwillig): eigener Weg [Meter, Abstand zur Streckenmitte, 1 = nächste Kurve innen abkürzen].
+           path (freiwillig): eigener Weg [Meter, Abstand zur Streckenmitte, 1 = nächste Kurve innen abkürzen, 2 = weit abkürzen, Strecke liegt mehr als 40 m weg].
    drs:    [von, bis, Messpunkt] als Anteil der Runde. Am Messpunkt zählt der Abstand zum Auto davor.
    Danach pruefen.html öffnen: Es meldet Knicke, Engstellen, Kreuzungen und falsche Werte. */
 registerTrack({
