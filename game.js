@@ -16,7 +16,7 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 async function goFull() { const e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen; if (!f || document.fullscreenEnabled === false && !document.webkitFullscreenEnabled) return false; try { await f.call(e, { navigationUI: 'hide' }); } catch { return false; } try { await screen.orientation.lock('landscape'); } catch { } return true; }
 async function goLandscape() { if (TOUCH && !fsEl() && store.get('fs', 1)) await goFull(); }
 async function toggleFull() { if (fsEl()) { store.set('fs', 0); try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { } return; } if (await goFull()) store.set('fs', 1); else { if (G.on) msg('Vollbild sperrt dieses Gerät', 2600); $('fsn').hidden = false; } }
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('sgp.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sgp.' + k, JSON.stringify(v)); } catch { } } };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('sgp.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sgp.' + k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem('sgp.' + k); } catch { } } };
 const fmt = t => t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`;
 
 /* ---------- Teams und Reifen (alles erfunden) ---------- */
@@ -49,6 +49,8 @@ const OD = { track: 0, mode: 'race', laps: 5, ai: 1, grid: 3, ty: 'M', wx: 'sun'
 if (!TRACKS[O.track]) O.track = 0; if (O.snd && O.snd !== 6) O.snd = 8;
 const once = (k, f) => { if (store.get(k, 0)) return; f(); store.set('opt', O); store.set(k, 1); }; // einmalige Umstellung, danach gilt die eigene Wahl
 once('quali', () => O.grid = 3); once('fps0', () => O.fps = 0);
+// Früher zählten auch Rennrunden als Bestzeit. Erkennbar sind sie daran, dass der Geist fehlt oder nicht zur Zeit passt (13 Rechenschritte je Punkt)
+once('nurzeit', () => { for (const d of TRACKS) for (const k of ['d3', 'l3', 'w3']) { const b = store.get(`best.${d.id}.${k}`); if (b && !b.gi && !(b.g && Math.abs(b.g.length * 13 / 120 - b.t) < .3)) { store.set(`alt.${d.id}.${k}`, b); store.del(`best.${d.id}.${k}`); } } });
 const SEG = { sc: [[0, 'Aus'], [1, 'Ein']], fps: [[0, 'Aus'], [1, 'Ein']], cars: [[12, '12'], [22, '22']], mode: [['race', 'Rennen'], ['time', 'Zeitfahren']], laps: [[3, '3'], [5, '5'], [10, '10'], [20, '20']], ai: [[0, 'Leicht'], [1, 'Mittel'], [2, 'Schwer'], [3, 'Profi']], grid: [[3, 'Quali'], [0, 'Vorne'], [1, 'Mitte'], [2, 'Hinten']], ty: [['S', 'Soft'], ['M', 'Medium'], ['H', 'Hart'], ['I', 'Inter'], ['W', 'Wet']], wx: [['sun', 'Sonnig'], ['cloud', 'Bewölkt'], ['light', 'Regen'], ['heavy', 'Starkregen']], snd: [[0, 'Aus'], [6, 'V6 Turbo'], [8, 'V8']], dm: [[0, 'Aus'], [1, 'Wenig'], [2, 'Streng']] };
 
 /* ---------- Szene ---------- */
@@ -305,7 +307,7 @@ function closeRec(c, t) { const R = G.rec, a = R.at(-1), f = t * 10 - (R.length 
 function lapDone(c, t) {
   if (fullTr(G.trace)) { G.trace[0] = 0; if (c.inval) G.lastTr = G.trace; else if (!G.bestTr || t < G.bestTt) { G.bestTr = G.trace; G.bestTt = t; } else G.lastTr = G.trace; }
   if (G.q) { qualiLap(c, t); G.rec = []; G.trace = []; c.inval = !!c.next; c.next = false; return; }
-  const old = store.get(recKey()), ok = !c.inval && (!dyn() || G.wetLap < .06); G.wetLap = G.w.wet; if (ok && (!old || t < old.t)) { closeRec(c, t); store.set(recKey(), { t, g: G.rec, gi: .1, tr: G.trace.slice(), s: G.refS }); if (!G.race) { G.sessBest = t; if (G.ghost) Object.assign(G.ghost, { d: G.rec, k: .1 }); else loadGhost(); } G.ref = G.trace.slice(); if (old || !G.race) msg(`Neue Bestzeit ${fmt(t)}`, 2600); }
+  const old = store.get(recKey()), ok = !c.inval && (!dyn() || G.wetLap < .06); G.wetLap = G.w.wet; if (G.solo && ok && (!old || t < old.t)) { /* Bestzeit der Strecke: nur aus dem Zeitfahren */ closeRec(c, t); store.set(recKey(), { t, g: G.rec, gi: .1, tr: G.trace.slice(), s: G.refS }); G.sessBest = t; if (G.ghost) Object.assign(G.ghost, { d: G.rec, k: .1 }); else loadGhost(); G.ref = G.trace.slice(); msg(`Neue Bestzeit ${fmt(t)}`, 2600); }
   else if (!G.race) msg(ok ? `Runde ${fmt(t)}` : 'Ungültige Runde', 2000);
   if (G.race && toGo(c) === 0 && c.fin == null) msg('Letzte Runde', 2000); G.rec = []; G.trace = []; c.inval = !!c.next; c.next = false; c.tk = -1; c.tk = Math.floor(c.dist / 40) - 1;
 }
@@ -766,6 +768,8 @@ function cards() {
   { const t = $('m-sub'), n = T.d.corners.length, W = ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf']; t.textContent = `${O.cars} Autos, ${W[n] || n} Kurven, vier Reifentypen.`; }
   { const r = T.pit.way.s[0], L = T.d.corners.filter(([f]) => T.rel(f * T.L - r) < 60 && T.rel(f * T.L - r) > -T.L * .3).at(-1) || T.d.corners.at(-1); $('h-box').textContent = `Zum Stopp hältst du dich nach ${L[1]} ${pitSd()} und bremst bis zur Limitlinie auf ${T.pit.limit} km/h`; $('h-drs').hidden = !T.det.length; }
   $('trk').innerHTML = TRACKS.map((d, i) => { const P = d.points, xs = P.map(p => p[0]), zs = P.map(p => p[1]), x = Math.min(...xs), z = Math.min(...zs), w = Math.max(...xs) - x, h = Math.max(...zs) - z, m = Math.max(w, h) * .07, r = store.get(recKey(d.id)), cu = new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal'), km = d.length || (i === O.track && T ? T.L : cu.getLength()); return `<button aria-pressed="${i === O.track}"><svg viewBox="${x - m} ${z - m} ${w + 2 * m} ${h + 2 * m}"><path d="M${cu.getPoints(160).map(p => p.x.toFixed(0) + ' ' + p.z.toFixed(0)).join('L')}Z" fill="none" stroke="#f5f4ee" stroke-width="${m * .55}" stroke-linejoin="round"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="${m * .75}" fill="#ff5a1f"/></svg><div><span class="ct"></span><b></b><span>${(km / 1000).toFixed(2).replace('.', ',')} km, ${Math.round(Math.max(...P.map(p => p[2])) - Math.min(...P.map(p => p[2])))} m Höhe</span><span>Bestzeit ${r ? fmt(r.t) : 'noch keine'}</span></div></button>`; }).join('');
+  { const r = store.get(recKey(TRACKS[O.track].id)), b = $('bt-x'), txt = r && `Bestzeit ${TRACKS[O.track].name} löschen (${fmt(r.t)})`; b.hidden = !r; b.textContent = txt; let sure = 0; // zweimal tippen, damit nichts versehentlich verschwindet
+    b.onclick = () => { if (!sure) { sure = 1; b.textContent = 'Wirklich löschen? Nochmals tippen'; setTimeout(() => { if (sure) { sure = 0; b.textContent = txt; } }, 4000); return; } sure = 0; store.del(recKey(TRACKS[O.track].id)); cards(); }; }
   { const b = $('trk').children[O.track]; if (b) $('trk').scrollLeft = b.offsetLeft - $('trk').offsetLeft - 20; }
   [...$('trk').children].forEach((b, i) => { b.querySelector('b').textContent = TRACKS[i].name; b.querySelector('.ct').textContent = TRACKS[i].country; b.onclick = () => { if (i === O.track) return; O.track = i; store.set('opt', O); later(); }; });
 }
