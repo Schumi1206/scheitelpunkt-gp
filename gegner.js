@@ -23,7 +23,7 @@ function pressStep(c, dt) {
 function aiError(c, v) {
   if (!G.race || c.fin != null || noPass(c) || c.box) return; const n = nextTurn(c.s), w = lw(c); if (!n || n.d > 190) return; const id = c.laps * 100 + n.id; if (c.erK === id) return; c.erK = id; // je Kurve nur einmal würfeln, auch wenn im Pulk mehrfach gebremst wird
  
-  const pr = c.press || 0, P = [.055, .036, .024, .015][O.ai] * (.5 + c.err) * (1 + pr * (1.6 + 2.2 * c.err)) * (1 + 1.3 * w) * (c.wear > .6 ? 1.5 : 1) * (tempGrip(c) < .975 ? 1.4 : 1); if (Math.random() > P) return;
+  const pr = c.press || 0, P = [.11, .072, .046, .028][O.ai] * (.5 + c.err) * (1 + pr * (1.6 + 2.2 * c.err)) * (1 + 1.3 * w) * (c.wear > .6 ? 1.5 : 1) * (tempGrip(c) < .975 ? 1.4 : 1); if (Math.random() > P) return;
   if (pr > .4) { c.press *= .35; if (c.pressM) rc('', `${c.code} macht einen Fehler`, 'Dein Druck wirkt, jetzt angreifen', 2200); }
   const r = Math.random(); if (r < .045) { c.spin = { d: -n.t.sd, w: 1 + Math.random() * 2, dead: Math.random() < .12 }; c.yaw ||= 0; c.e = null; } else if (r < .62) { c.e = { k: 'wide', t: 2.6, sd: -n.t.sd, d: n.d }; } else { c.e = { k: 'lock', t: .9 }; c.wear = Math.min(1, c.wear + .03); c.tt += 9; }
 }

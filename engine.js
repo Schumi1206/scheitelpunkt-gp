@@ -141,6 +141,15 @@ class Track {
     let t = 0; for (let i = 0; i < N; i++) t += ds / v[i];
     return { v, limit: brakeOnly, time: t };
   }
+  // Tempogrenze für Gegner: g = Haftung (Reifen, Nässe), p = Können. Können wirkt nur in Kurven und auf den Bremspunkt, auf der Geraden zählt allein der Motor
+  aiLimit(g, p, s) {
+    const M = this.aiL ||= new Map(), get = (gi, pi) => {
+      const key = gi * 1000 + pi; let v = M.get(key); if (v) return v; if (M.size > 600) M.clear(); const N = this.N, ds = this.ds, G = gi / 50, P = pi / 200, B = PH.B * G, gb = G * P * P; v = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const k = Math.abs(this.lineK[i]); v[i] = k > B * 1.001 ? Math.min(95, Math.sqrt(PH.A * G / (k - B)) * P) : 95; }
+      for (let r = 0; r < 2 * N; r++) { const i = this.I(-r), u = v[this.I(i + 1)]; if (v[i] <= u) continue; const q = Math.min(1, Math.abs(this.lineK[i]) * u * u / PH.lat(u, gb)), a = PH.brake(u, gb) * .88 * Math.sqrt(Math.max(.08, 1 - q * q)) + 9.8 * this.slope[i]; v[i] = Math.min(v[i], Math.sqrt(u * u + 2 * a * ds)); }
+      M.set(key, v); return v;
+    }, x = clamp(g, .2, 1.3) * 50, i = Math.floor(x), pi = Math.round(p * 200); return mix(this.val(get(i, pi), s), this.val(get(i + 1, pi), s), x - i);
+  }
 }
 
 /* ---------- Weiche Schatten: nahe am Gegenstand scharf, mit dem Abstand breiter und weicher ---------- */

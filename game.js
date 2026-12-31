@@ -454,12 +454,12 @@ function aiTyre(c) {
 }
 function stepAI(c, dt) {
   if (c.out) return outStep(c, dt); if (c.spin) return spinStep(c, dt);
-  const bu = c.burst != null, v = c.v, wl = lw(c), g = tyreGrip(c, wl) * (1 - .14 * c.dmg) * (bu ? .62 : 1), base = PACE[O.ai] * c.sk, k = c.fin != null ? .72 : base * Math.sqrt(g), line = G.race && ulPass() && (ul(c) || scOn(c)) ? T.pit.side * (ul(c) ? -3 : 3) : T.val(T.line, c.s), back = !!G.give && G.give.l.includes(c) && T.rel(G.me.s - c.s) > -4, hold = noPass(c) && !back, cap = back ? 1e3 : scCap(c);
+  const bu = c.burst != null, v = c.v, wl = lw(c), g = tyreGrip(c, wl) * (1 - .14 * c.dmg) * (bu ? .62 : 1), base = PACE[O.ai] * c.sk, k = c.fin != null ? .72 : base, line = G.race && ulPass() && (ul(c) || scOn(c)) ? T.pit.side * (ul(c) ? -3 : 3) : T.val(T.line, c.s), back = !!G.give && G.give.l.includes(c) && T.rel(G.me.s - c.s) > -4, hold = noPass(c) && !back, cap = back ? 1e3 : scCap(c);
   if (G.race) { aiPlan(c); if (c.fin == null && !noPass(c)) pressStep(c, dt); }
   if (dyn() && !c.pit && !c.box && c.fin == null && c.decLap !== c.laps && c.dist > 0) { const r = T.rel(c.s) - T.rel(T.pit.way.s[0]); if (r > -330 && r < -120) { c.decLap = c.laps; aiTyre(c); } }
   if (G.race && !c.pit && !c.box && c.fin == null && c.dist > 0 && (bu ? toGo(c) >= 1 : c.dmg > .15 && toGo(c) >= 2)) c.box = suggest(c); // Schaden oder Platzer: an die Box
   if (c.dmg > .85 && !c.pit && c.fin == null) return retire(c, 'Unfallschaden');
-  let tl = line, dr = 1, side = false; const zoneV = T.val(T.prof.limit, c.s + v * .05) * k; let tv = Math.min(zoneV, cap); if (bu) { tv = Math.min(tv, 33); tl = T.pit.side * (T.hw - 1.5); }
+  let tl = line, dr = 1, side = false; const zoneV = Math.min(T.aiLimit(g, k, c.s + v * .05), c.fin != null ? 64 : 95); let tv = Math.min(zoneV, cap); if (bu) { tv = Math.min(tv, 33); tl = T.pit.side * (T.hw - 1.5); }
   const yl = G.race && c.fin == null && cap > 900 ? yellowAt(c.s) : 0; if (yl) tv *= yl > 1 ? .78 : .92;
   // Steht jemand auf der Strecke, wird mit Abstand gebremst und langsam vorbeigefahren. Wer trotzdem hängen bleibt, fährt nach 4 s ohne Rücksicht auf andere weiter
   const free = T.hw - 1.3, still = o => o.v < 1.5 && !o.pit && G.t - (G.go || 0) > 8; let near = null, nd = 150, creep = false;
