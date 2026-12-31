@@ -54,7 +54,7 @@ function buildCockpit(c1, c2, renderer, c3 = c2, name = '') {
   { const g = new Geo(); for (const x of [-.2, .2, -.33, .33]) g.add(new THREE.CylinderGeometry(.005, .005, .004, 6), '#9aa0a5', { p: [x, .16, Math.abs(x) > .3 ? -.37 : -.545], r: [1.35, 0, 0] }); add(g, metal); }
 
   // Rückspiegel: mittig im Bügel
-  const rt = new THREE.WebGLRenderTarget(448, 126), rear = new THREE.PerspectiveCamera(22, 512 / 144, .5, 1000), glass = new THREE.MeshBasicMaterial({ map: rt.texture, color: '#dfe6ea' });
+  const rt = new THREE.WebGLRenderTarget(448, 126), rear = new THREE.PerspectiveCamera(22, 512 / 144, .5, 6000), glass = new THREE.MeshBasicMaterial({ map: rt.texture, color: '#dfe6ea' });
   { const g = new THREE.Group(); g.position.set(0, .0865, -.5); g.rotation.x = .14; g.scale.setScalar(.78); const shp = (w, h, r) => { const p = new THREE.Shape(), x = w / 2, y = h / 2; p.moveTo(-x + r, -y); p.lineTo(x - r, -y); p.absarc(x - r, 0, y, -Math.PI / 2, Math.PI / 2); p.lineTo(-x + r, y); p.absarc(-x + r, 0, y, Math.PI / 2, Math.PI * 1.5); return p; };
     add(new Geo().add(new THREE.ExtrudeGeometry(shp(.262, .056, .028), { depth: .008, bevelSize: .003, bevelThickness: .003, bevelSegments: 3, curveSegments: 20 }), '#ffffff', { p: [0, 0, -.012] }), carbon, g);
     const m = new THREE.ShapeGeometry(shp(.252, .046, .023), 24), p = m.attributes.position, u = m.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, 1 - (p.getX(i) / .252 + .5), .5 + p.getY(i) / .252 * 3.55 * .98); const q = new THREE.Mesh(m, glass); q.position.z = .0005; g.add(q); S.add(g); }
